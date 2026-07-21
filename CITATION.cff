@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite this repository and the HAM10000 dataset paper."
+title: "HAM10000 InceptionV3 Research Core"
+type: software
+authors:
+  - family-names: Leontiev
+    given-names: German
+    orcid: "https://orcid.org/0009-0007-4618-5820"
+  - family-names: Karpov
+    given-names: Igor
+repository-code: "https://github.com/german-leontiev/HAM10000-InceptionV3-Enhanced"
+url: "https://derma.german-leontiev.com"
+license: MIT
+version: 1.0.0
+date-released: 2026-07-21
