@@ -1,0 +1,132 @@
+{
+  "experiment": "quantitative color and illumination domain-shift audit",
+  "created_at": "2026-08-03T18:06:27+00:00",
+  "dataset_sizes": {
+    "train": 24000,
+    "test1": 100,
+    "test2": 100
+  },
+  "train_sampling": "deterministic random sample without validation images",
+  "key_shift_rows": [
+    {
+      "comparison": "train_vs_test1",
+      "feature": "lab_l",
+      "train_mean": 62.7839879275163,
+      "test_mean": 63.85615898132324,
+      "absolute_delta": 1.0721710538069402,
+      "standardized_mean_difference": 0.1321276970372979,
+      "wasserstein_distance": 1.5058596832752227
+    },
+    {
+      "comparison": "train_vs_test1",
+      "feature": "lab_a",
+      "train_mean": 13.797513688979269,
+      "test_mean": 15.513548834323883,
+      "absolute_delta": 1.7160351453446143,
+      "standardized_mean_difference": 0.17768519216665496,
+      "wasserstein_distance": 2.6257879578891203
+    },
+    {
+      "comparison": "train_vs_test1",
+      "feature": "lab_b",
+      "train_mean": 10.42811240337795,
+      "test_mean": 9.9603879339993,
+      "absolute_delta": -0.4677244693786502,
+      "standardized_mean_difference": -0.04569218587379684,
+      "wasserstein_distance": 1.0184739544802008
+    },
+    {
+      "comparison": "train_vs_test1",
+      "feature": "saturation",
+      "train_mean": 0.29408966697473077,
+      "test_mean": 0.30328852593898775,
+      "absolute_delta": 0.009198858964256984,
+      "standardized_mean_difference": 0.06951240093710585,
+      "wasserstein_distance": 0.013943389818382768
+    },
+    {
+      "comparison": "train_vs_test1",
+      "feature": "red_excess",
+      "train_mean": 0.16538255987130104,
+      "test_mean": 0.17196550995111465,
+      "absolute_delta": 0.006582950079813604,
+      "standardized_mean_difference": 0.05832864744035397,
+      "wasserstein_distance": 0.02092670800350607
+    },
+    {
+      "comparison": "train_vs_test1",
+      "feature": "r_over_g",
+      "train_mean": 1.2931126101662715,
+      "test_mean": 1.2955435347557067,
+      "absolute_delta": 0.0024309245894351683,
+      "standardized_mean_difference": 0.010752715773408512,
+      "wasserstein_distance": 0.043062736372153056
+    },
+    {
+      "comparison": "train_vs_test2",
+      "feature": "lab_l",
+      "train_mean": 62.7839879275163,
+      "test_mean": 59.809654216766354,
+      "absolute_delta": -2.9743337107499457,
+      "standardized_mean_difference": -0.26716975597297654,
+      "wasserstein_distance": 3.6862033770084377
+    },
+    {
+      "comparison": "train_vs_test2",
+      "feature": "lab_a",
+      "train_mean": 13.797513688979269,
+      "test_mean": 15.285359585285187,
+      "absolute_delta": 1.4878458963059185,
+      "standardized_mean_difference": 0.16346480430938562,
+      "wasserstein_distance": 2.975522247058432
+    },
+    {
+      "comparison": "train_vs_test2",
+      "feature": "lab_b",
+      "train_mean": 10.42811240337795,
+      "test_mean": 15.092387623786927,
+      "absolute_delta": 4.664275220408976,
+      "standardized_mean_difference": 0.4566672962661785,
+      "wasserstein_distance": 4.673727901632527
+    },
+    {
+      "comparison": "train_vs_test2",
+      "feature": "saturation",
+      "train_mean": 0.29408966697473077,
+      "test_mean": 0.3513668166100979,
+      "absolute_delta": 0.05727714963536712,
+      "standardized_mean_difference": 0.4413895426974862,
+      "wasserstein_distance": 0.059029119494371125
+    },
+    {
+      "comparison": "train_vs_test2",
+      "feature": "red_excess",
+      "train_mean": 0.16538255987130104,
+      "test_mean": 0.2023932771384716,
+      "absolute_delta": 0.03701071726717056,
+      "standardized_mean_difference": 0.3711803901227358,
+      "wasserstein_distance": 0.03704530030675232
+    },
+    {
+      "comparison": "train_vs_test2",
+      "feature": "r_over_g",
+      "train_mean": 1.2931126101662715,
+      "test_mean": 1.3481775784492493,
+      "absolute_delta": 0.0550649682829778,
+      "standardized_mean_difference": 0.2589773605075991,
+      "wasserstein_distance": 0.08001063498357941
+    }
+  ],
+  "warmth_hypothesis": {
+    "test2_higher_lab_a_than_train": true,
+    "test2_higher_red_excess_than_train": true
+  },
+  "artifacts": {
+    "features": "recovery-2026-08-03/full-clean-inception-color-shift-v1/color_features.csv",
+    "features_sha256": "1fa8020f4b9c74d6a30c3ca6a669404fe98ccf99ec1b9fc16efbf58cb87bbbdc",
+    "summary": "recovery-2026-08-03/full-clean-inception-color-shift-v1/dataset_summary.csv",
+    "comparison": "recovery-2026-08-03/full-clean-inception-color-shift-v1/shift_comparison.csv",
+    "train_color_reference": "recovery-2026-08-03/full-clean-inception-color-shift-v1/train_color_reference.json",
+    "train_color_reference_sha256": "f342c1f93c801efd9ca9251516a8dc69d2031cd5470a3772435627c2205fbbbe"
+  }
+}

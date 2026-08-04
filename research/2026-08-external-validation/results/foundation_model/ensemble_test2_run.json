@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "blind_phase": true,
+  "reference_labels_read": false,
+  "candidate_status": "frozen_post_unblinding_development",
+  "candidate_sha256": "78c7c5092a85346f951503e6388165194cbafc86e2aea49bd870769dc5499e3a",
+  "manifest_sha256": "4ef47c686fb553e37dd14b497a3047530b2120e6a5908f090b0b5ffcf6ad6df4",
+  "image_count": 100,
+  "predictions_sha256": "bec3608e7892a0d6c5ff7fdf5c1c50478327b8317aca203876486a40bef7cf5d",
+  "device": "cuda",
+  "finished_at": "2026-07-31T11:55:50+00:00"
+}

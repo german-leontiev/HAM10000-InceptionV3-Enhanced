@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "experiment": "full clean InceptionV3 — baseline_exact",
+  "variant": "baseline_exact",
+  "created_at": "2026-08-03T19:49:28+00:00",
+  "device": "cuda",
+  "gpu": "NVIDIA GeForce RTX 2070 SUPER",
+  "train_images": 68819,
+  "validation_images": 7646,
+  "train_lesions": 53496,
+  "validation_lesions": 5943,
+  "test_images_used_for_training_or_selection": false,
+  "train_color_mode": "raw",
+  "best_epoch": 4,
+  "epochs_completed": 5,
+  "runtime_seconds": 695.5860882729758,
+  "validation_raw": {
+    "support": 7646,
+    "accuracy": 0.8455401517133142,
+    "balanced_accuracy": 0.6851321874296171,
+    "macro_f1": 0.7020841634776006,
+    "per_class_recall": {
+      "akiec": 0.4723404255319149,
+      "bcc": 0.8631090487238979,
+      "bkl": 0.6222222222222222,
+      "df": 0.5671641791044776,
+      "mel": 0.6140519730510106,
+      "nv": 0.9445374633737965,
+      "vasc": 0.7125
+    }
+  },
+  "validation_warm_stress": {
+    "support": 7646,
+    "accuracy": 0.8339000784724039,
+    "balanced_accuracy": 0.626225882857641,
+    "macro_f1": 0.6676801465941361,
+    "per_class_recall": {
+      "akiec": 0.4297872340425532,
+      "bcc": 0.8109048723897911,
+      "bkl": 0.5555555555555556,
+      "df": 0.44776119402985076,
+      "mel": 0.5524542829643888,
+      "nv": 0.9621180410213478,
+      "vasc": 0.625
+    }
+  },
+  "warm_stress_macro_f1_delta": -0.034404016883464505,
+  "temperature": 1.2000000000000002,
+  "calibrated_validation_nll": 0.42815572023391724,
+  "melanoma_threshold": 0.12000000000000001,
+  "melanoma_threshold_validation_balanced_accuracy": 0.8485519266540446,
+  "checkpoint": "recovery-2026-08-03/full-clean-inception-baseline-v1/best.pt",
+  "checkpoint_sha256": "7b5622fe2e1cdabb4d95ac4011069b852530c1687523e9a1e2f310830ced57f0",
+  "split_sha256": "dfb3015ff2518ee4dce3b544365943279f8fe6e9f604e028566bfbfc3fbff32a",
+  "precommit_sha256": "ce18d1fdbc46604eaa0f612148233fbbd15cc6a926f7db6783f489f562764f5b",
+  "color_reference_sha256": "f342c1f93c801efd9ca9251516a8dc69d2031cd5470a3772435627c2205fbbbe",
+  "resize_cache_manifest": null,
+  "resize_cache_manifest_sha256": null,
+  "source_compatibility": {
+    "baseline_sha256": "a1cef9fce9d742e1c7d64471f275fcbd4cc119904e9a3e0973255586a7640a4c",
+    "improved_sha256": "626e89f951b9d406c82f36b3764767169628989193e874cac12b4cf8a4d2b8b7",
+    "aux_logits_bug_preserved": false,
+    "amp_and_early_stopping_added_for_compute_safety": true
+  }
+}
