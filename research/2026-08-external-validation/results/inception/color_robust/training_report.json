@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "experiment": "full clean InceptionV3 — improved_color_robust",
+  "variant": "improved_color_robust",
+  "created_at": "2026-08-03T22:33:42+00:00",
+  "device": "cuda",
+  "gpu": "NVIDIA GeForce RTX 2070 SUPER",
+  "train_images": 68819,
+  "validation_images": 7646,
+  "train_lesions": 53496,
+  "validation_lesions": 5943,
+  "test_images_used_for_training_or_selection": false,
+  "train_color_mode": "color_robust",
+  "best_epoch": 3,
+  "epochs_completed": 4,
+  "runtime_seconds": 2522.676330142014,
+  "validation_raw": {
+    "support": 7646,
+    "accuracy": 0.8252681140465603,
+    "balanced_accuracy": 0.7179854568857588,
+    "macro_f1": 0.70483203267556,
+    "per_class_recall": {
+      "akiec": 0.5319148936170213,
+      "bcc": 0.8805104408352669,
+      "bkl": 0.582905982905983,
+      "df": 0.6119402985074627,
+      "mel": 0.6265640038498557,
+      "nv": 0.9045625784847217,
+      "vasc": 0.8875
+    }
+  },
+  "validation_warm_stress": {
+    "support": 7646,
+    "accuracy": 0.8168977243002877,
+    "balanced_accuracy": 0.7007896497565628,
+    "macro_f1": 0.6896951215902754,
+    "per_class_recall": {
+      "akiec": 0.5191489361702127,
+      "bcc": 0.8723897911832946,
+      "bkl": 0.6222222222222222,
+      "df": 0.5671641791044776,
+      "mel": 0.5890279114533205,
+      "nv": 0.8980745081624111,
+      "vasc": 0.8375
+    }
+  },
+  "warm_stress_macro_f1_delta": -0.015136911085284699,
+  "temperature": 0.69,
+  "calibrated_validation_nll": 0.5477222204208374,
+  "melanoma_threshold": 0.30000000000000004,
+  "melanoma_threshold_validation_balanced_accuracy": 0.8148133203140193,
+  "checkpoint": "recovery-2026-08-03/full-clean-inception-color-robust-v1/best.pt",
+  "checkpoint_sha256": "99d92ac90af4b1d17fd9cc182025cc342882874938f8b1a2115e9fdf8ff49ee3",
+  "split_sha256": "dfb3015ff2518ee4dce3b544365943279f8fe6e9f604e028566bfbfc3fbff32a",
+  "precommit_sha256": "ce18d1fdbc46604eaa0f612148233fbbd15cc6a926f7db6783f489f562764f5b",
+  "color_reference_sha256": "f342c1f93c801efd9ca9251516a8dc69d2031cd5470a3772435627c2205fbbbe",
+  "resize_cache_manifest": "recovery-2026-08-03/full-clean-inception-resize-cache-v1/cache_manifest.csv",
+  "resize_cache_manifest_sha256": "f54f6e1d1cf21989078e84decbe0662df9b0da0426683a316d0b4f97d92e0537",
+  "initialization": {
+    "checkpoint": "recovery-2026-08-03/full-clean-inception-improved-fixed-v1/best.pt",
+    "checkpoint_sha256": "cf1f8983268e1a4c1f92effaa9a0276837fe53ead236ec868dabf626cef7d1ef",
+    "source_variant": "improved_fixed",
+    "source_epoch": 4
+  },
+  "source_compatibility": {
+    "baseline_sha256": "a1cef9fce9d742e1c7d64471f275fcbd4cc119904e9a3e0973255586a7640a4c",
+    "improved_sha256": "626e89f951b9d406c82f36b3764767169628989193e874cac12b4cf8a4d2b8b7",
+    "aux_logits_bug_preserved": false,
+    "amp_and_early_stopping_added_for_compute_safety": true
+  }
+}

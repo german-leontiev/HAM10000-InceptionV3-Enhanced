@@ -1,0 +1,305 @@
+{
+  "schema_version": 1,
+  "experiment": "validation-only raw probability ensemble of full-clean Inception variants",
+  "created_at": "2026-08-03T23:04:26+00:00",
+  "model": "validation_selected_inception_ensemble",
+  "recommended_view_from_validation": "validation_selected_raw_ensemble",
+  "test_labels_used_for_model_view_or_threshold_selection": false,
+  "selection": {
+    "weight_step": 0.05,
+    "candidate_count_after_safety": 1145,
+    "min_malignant_sensitivity": 0.85,
+    "objective": [
+      "macro_f1",
+      "balanced_accuracy",
+      "accuracy",
+      "lexicographically_smallest_weights"
+    ],
+    "selected_weights": {
+      "baseline_exact": 0.4,
+      "improved_bug_compatible": 0.25,
+      "improved_fixed": 0.05,
+      "improved_color_robust": 0.3
+    }
+  },
+  "views": {
+    "validation_selected_raw_ensemble": {
+      "validation": {
+        "accuracy": 0.8625425058854302,
+        "balanced_accuracy": 0.7409115179209281,
+        "macro_f1": 0.7525643829691265,
+        "malignant_sensitivity": 0.8515917602996255,
+        "melanoma_threshold": 0.21,
+        "melanoma_threshold_balanced_accuracy": 0.8592884905078508
+      },
+      "test1": {
+        "support": 100,
+        "positives": 25,
+        "threshold": 0.21,
+        "accuracy": 0.64,
+        "balanced_accuracy": 0.7333333333333334,
+        "sensitivity": 0.92,
+        "specificity": 0.5466666666666666,
+        "precision": 0.40350877192982454,
+        "f1": 0.5609756097560976,
+        "f2": 0.732484076433121,
+        "roc_auc": 0.8575999999999999,
+        "average_precision": 0.7636303553473897,
+        "confusion": {
+          "tn": 41,
+          "fp": 34,
+          "fn": 2,
+          "tp": 23
+        }
+      },
+      "test2": {
+        "support": 100,
+        "accuracy": 0.72,
+        "balanced_accuracy": 0.7093797868797868,
+        "macro_f1": 0.7155830862924685,
+        "weighted_f1": 0.7193957115009746,
+        "macro_roc_auc_ovr": 0.9353814282531487,
+        "malignant_sensitivity": 0.926829268292683,
+        "benign_specificity": 0.7966101694915254,
+        "malignant_f2": 0.8878504672897196,
+        "per_class_recall": {
+          "akiec": 0.3333333333333333,
+          "bcc": 0.7692307692307693,
+          "bkl": 0.7692307692307693,
+          "df": 0.6363636363636364,
+          "mel": 0.9375,
+          "nv": 0.72,
+          "vasc": 0.8
+        },
+        "confusion": [
+          [
+            4,
+            3,
+            2,
+            0,
+            3,
+            0,
+            0
+          ],
+          [
+            1,
+            10,
+            0,
+            0,
+            2,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            10,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            7,
+            3,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            15,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            0,
+            5,
+            18,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            8
+          ]
+        ]
+      },
+      "weights": {
+        "baseline_exact": 0.4,
+        "improved_bug_compatible": 0.25,
+        "improved_fixed": 0.05,
+        "improved_color_robust": 0.3
+      }
+    },
+    "equal_weight_raw_ensemble": {
+      "validation": {
+        "accuracy": 0.858357311012294,
+        "balanced_accuracy": 0.7372007449292816,
+        "macro_f1": 0.7432743573666725,
+        "malignant_sensitivity": 0.8618913857677902,
+        "melanoma_threshold": 0.27,
+        "melanoma_threshold_balanced_accuracy": 0.8590206700304588
+      },
+      "test1": {
+        "support": 100,
+        "positives": 25,
+        "threshold": 0.27,
+        "accuracy": 0.63,
+        "balanced_accuracy": 0.7,
+        "sensitivity": 0.84,
+        "specificity": 0.56,
+        "precision": 0.3888888888888889,
+        "f1": 0.5316455696202531,
+        "f2": 0.6818181818181818,
+        "roc_auc": 0.8501333333333334,
+        "average_precision": 0.7597744540163733,
+        "confusion": {
+          "tn": 42,
+          "fp": 33,
+          "fn": 4,
+          "tp": 21
+        }
+      },
+      "test2": {
+        "support": 100,
+        "accuracy": 0.69,
+        "balanced_accuracy": 0.6754970029970029,
+        "macro_f1": 0.6897154519849364,
+        "weighted_f1": 0.694513671877247,
+        "macro_roc_auc_ovr": 0.9290288389445528,
+        "malignant_sensitivity": 0.926829268292683,
+        "benign_specificity": 0.7796610169491526,
+        "malignant_f2": 0.8837209302325582,
+        "per_class_recall": {
+          "akiec": 0.25,
+          "bcc": 0.6153846153846154,
+          "bkl": 0.7692307692307693,
+          "df": 0.6363636363636364,
+          "mel": 0.9375,
+          "nv": 0.72,
+          "vasc": 0.8
+        },
+        "confusion": [
+          [
+            3,
+            2,
+            2,
+            0,
+            5,
+            0,
+            0
+          ],
+          [
+            1,
+            8,
+            0,
+            0,
+            4,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            10,
+            0,
+            1,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            7,
+            3,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            15,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            6,
+            18,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            8
+          ]
+        ]
+      },
+      "weights": {
+        "baseline_exact": 0.25,
+        "improved_bug_compatible": 0.25,
+        "improved_fixed": 0.25,
+        "improved_color_robust": 0.25
+      }
+    }
+  },
+  "provenance": [
+    {
+      "model": "baseline_exact",
+      "training_report": "recovery-2026-08-03/full-clean-inception-baseline-v1/training_report.json",
+      "training_report_sha256": "d6d1846f89e381d3d6a31f05bb3143df23ec9347902ff65d02ba0f578992e7ac",
+      "evaluation_metrics": "recovery-2026-08-03/full-clean-inception-baseline-eval-v2/metrics.json",
+      "evaluation_metrics_sha256": "16e05de366683cff63832a58fc001a40192ca89386b99ac8a94c4cb7e61db5bd"
+    },
+    {
+      "model": "improved_bug_compatible",
+      "training_report": "recovery-2026-08-03/full-clean-inception-improved-bug-v1/training_report.json",
+      "training_report_sha256": "ab5dabb29bafbea38059137cbb2aa9fa45ef3dc153f8201ba312466ca5d78fd4",
+      "evaluation_metrics": "recovery-2026-08-03/full-clean-inception-improved-bug-eval-v1/metrics.json",
+      "evaluation_metrics_sha256": "9d4634ba7132d87c1af01a1ff7316ff835fe70b3c547110342e6fba194620ebe"
+    },
+    {
+      "model": "improved_fixed",
+      "training_report": "recovery-2026-08-03/full-clean-inception-improved-fixed-v1/training_report.json",
+      "training_report_sha256": "f36149b79f75b079ca2eaf46597c8bd22eedb0202bece9714b7735ed442a2f89",
+      "evaluation_metrics": "recovery-2026-08-03/full-clean-inception-improved-fixed-eval-v1/metrics.json",
+      "evaluation_metrics_sha256": "602dcabaf32923ed1dc84a1c7f917e53b58f59084b9d03fae8015d41aacb1c69"
+    },
+    {
+      "model": "improved_color_robust",
+      "training_report": "recovery-2026-08-03/full-clean-inception-color-robust-v1/training_report.json",
+      "training_report_sha256": "867ff51c4313c8dc122c918e5ce476e9048117d25825620f3e7f0ca31085ada1",
+      "evaluation_metrics": "recovery-2026-08-03/full-clean-inception-color-robust-eval-v1/metrics.json",
+      "evaluation_metrics_sha256": "c0d4f6487deb32dc40c168797e265fcea81598597b55b479cb8d349f272de1d1"
+    }
+  ],
+  "predictions": "recovery-2026-08-03/full-clean-inception-validation-ensemble-v1/predictions.csv",
+  "predictions_sha256": "3b39d3987bd1e124c1b3127c7dc7e09b7da37a27f54923e84533a43a27d6c019",
+  "validity": {
+    "test1": "retrospective exposed public benchmark; not confirmatory",
+    "test2": "retrospective exposed development benchmark; not confirmatory"
+  }
+}

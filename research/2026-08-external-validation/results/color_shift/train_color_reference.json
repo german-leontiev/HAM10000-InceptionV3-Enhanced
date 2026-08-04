@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "derivation": "macro-averaged train-image pixel moments; validation and both tests excluded",
+  "sample_images": 24000,
+  "lab_mean": [
+    62.7839879275163,
+    13.797513688979269,
+    10.42811240337795
+  ],
+  "lab_std": [
+    15.232852820703851,
+    12.123750334917792,
+    12.695429457946707
+  ],
+  "split_sha256": "dfb3015ff2518ee4dce3b544365943279f8fe6e9f604e028566bfbfc3fbff32a"
+}

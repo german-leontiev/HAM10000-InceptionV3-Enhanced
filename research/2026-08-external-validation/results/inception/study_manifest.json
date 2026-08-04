@@ -1,0 +1,11 @@
+{
+  "experiment": "full clean InceptionV3 cross-domain study",
+  "split": "recovery-2026-08-03/full-clean-inception-study-v1/split.csv",
+  "split_sha256": "dfb3015ff2518ee4dce3b544365943279f8fe6e9f604e028566bfbfc3fbff32a",
+  "precommit": "recovery-2026-08-03/full-clean-inception-study-v1/precommit.json",
+  "precommit_sha256": "ce18d1fdbc46604eaa0f612148233fbbd15cc6a926f7db6783f489f562764f5b",
+  "train_images": 68819,
+  "validation_images": 7646,
+  "selected_validation_fold": 5,
+  "zero_test_images_after_content_hash_filter": true
+}

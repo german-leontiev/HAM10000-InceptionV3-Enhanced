@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "blind_phase": true,
+  "reference_labels_read": false,
+  "candidate_manifest_sha256": "facc7c2377b0e21058e410b7ffcaf0a48af8475266e6dd3170dd9e413e804b16",
+  "blind_manifest_sha256": "4ef47c686fb553e37dd14b497a3047530b2120e6a5908f090b0b5ffcf6ad6df4",
+  "image_count": 100,
+  "model_count": 6,
+  "models": [
+    "multisource_convnext",
+    "robust_cnn",
+    "panderm",
+    "vitb16",
+    "fused_mlp",
+    "combined"
+  ],
+  "predictions_sha256": "9bf17e51a3d68aa1a60fc807fb08f7bc8b14f2c476b8f4128a7742795e6c58a9",
+  "device": "cuda",
+  "finished_at": "2026-07-31T09:21:00+00:00"
+}

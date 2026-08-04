@@ -1,0 +1,105 @@
+{
+  "dermlip-dual-physician-comparison-protocol-v1": {
+    "state": "superseded_precommit",
+    "summary": "Первый статистический precommit прошёл smoke-тест, после которого guardrail косвенных label-bearing колонок усилен в protocol-v2; v1 больше не активен."
+  },
+  "dermlip-dual-physician-comparison-protocol-v2": {
+    "state": "precommitted_active",
+    "summary": "Активный неизменяемый протокол будущего case-level сравнения: 100+ уникальных случаев, 10+ опытных врачей Р1, 200 000 paired case bootstrap и полный набор safety-гейтов."
+  },
+  "dermlip-dual-physician-comparison-smoke-v1": {
+    "state": "completed_artifact_stage",
+    "summary": "Только технический smoke: 7 обучающих изображений, 10 синтетических врачей; scorer корректно запретил claim, а protocol-v2 отклонил колонку correct. Не является оценкой качества."
+  },
+  "akiec-bcc-calibrator-development-v1": {
+    "state": "rejected_development",
+    "summary": "Адресная калибровка akiec↔bcc не улучшила robust admission; ветка отклонена."
+  },
+  "dedicated-gate-ensemble-development-v1": {
+    "state": "rejected_development",
+    "summary": "Selector присвоил новому binary gate вес 0,0; ветка отклонена."
+  },
+  "dedicated-malignant-head-ensemble-development-v1": {
+    "state": "rejected_development",
+    "summary": "Dedicated malignant head получил вес 0,0; ветка отклонена."
+  },
+  "legacy-branch-experts-development-v1": {
+    "state": "rejected_development",
+    "summary": "Legacy branch experts не прошли междоменный admission."
+  },
+  "full-clean-inception-baseline-eval-v1": {
+    "state": "rejected_technical_invalid",
+    "summary": "Первая перезагрузка baseline была выполнена с transform_input=False, хотя обучение torchvision InceptionV3 шло с transform_input=True. Метрики недействительны; исправленная проверка с подтверждённым 100% parity находится в full-clean-inception-baseline-eval-v2."
+  },
+  "multiclinic-decoupled-head-development-v1": {
+    "state": "rejected_development",
+    "summary": "Раздельные веса gate/malignant/benign ухудшили BCN100 и RDDIST; ветка отклонена."
+  },
+  "multiclinic-four-model-development-v1": {
+    "state": "development_baseline",
+    "summary": "Лучший robust development-baseline до DermLIP: internal 73,25%, BCN100 64%, RDDIST 76%."
+  },
+  "multiclinic-soft-hierarchy-development-v1": {
+    "state": "rejected_development",
+    "summary": "Soft hierarchy не улучшила худшую площадку; ветка отклонена."
+  },
+  "panderm-linear-hierarchy-development-v1": {
+    "state": "rejected_development",
+    "summary": "Первый frozen PanDerm linear hierarchy не прошёл admission."
+  },
+  "panderm-linear-hierarchy-development-v2": {
+    "state": "rejected_development",
+    "summary": "Исправленный official-CLS PanDerm linear hierarchy не прошёл admission."
+  },
+  "public-locked-bcn100-v1": {
+    "state": "failed_locked_test_now_development",
+    "summary": "Первый locked test дал 47/100; после вскрытия набор переведён в development."
+  },
+  "rddist-development-fusion-v1": {
+    "state": "development_candidate_not_independent",
+    "summary": "Получено 74/100 после development-калибровки на RDDIST; это не независимое доказательство."
+  },
+  "robust-sampler-convnext-development-v1": {
+    "state": "rejected_development",
+    "summary": "Unused robust-sampler ConvNeXt получил вес 0,0; ветка отклонена."
+  },
+  "shared-hierarchical-convnext-multiclinic-224-class-robust-v1": {
+    "state": "prepared_without_checkpoint",
+    "summary": "Сохранился только split manifest; checkpoint и исходный training report отсутствуют, метрики не реконструируются.",
+    "evidence": {
+      "split_manifest_sha256": "797d43a3f3f9fb1bc7cce5075eed6d540ff362e4067ef0af7049088343421c30"
+    }
+  },
+  "shared-hierarchical-convnext-multiclinic-224-soft-robust-v1": {
+    "state": "completed_component_rejected_in_ensemble",
+    "summary": "Training report не сохранился; checkpoint проверен последующим selector и получил вес 0,0.",
+    "evidence": {
+      "best_checkpoint_sha256": "902707fbb9e8e83a349d6f781ed6cea6506283f726857c72d38c72bcdec8b0ea",
+      "selection_report": "recovery-2026-07-30/robust-sampler-convnext-development-v1/selection.json"
+    }
+  },
+  "shared-hierarchical-convnext-multiclinic-v1": {
+    "state": "completed_ensemble_component",
+    "summary": "Исходный training report не сохранился; checkpoint вошёл в последующие robust selectors.",
+    "evidence": {
+      "best_checkpoint_sha256": "21f4635c4bf6cbd11bb37ff0566a87b136893fc69f9e8dc08fcda535d9d024e6",
+      "selection_report": "recovery-2026-07-30/multiclinic-four-model-development-v1/selection.json"
+    }
+  },
+  "shared-hierarchical-convnext-multisource-v1": {
+    "state": "completed_ensemble_component",
+    "summary": "Исходный training report не сохранился; BCN-adapted checkpoint вошёл в последующие robust selectors.",
+    "evidence": {
+      "best_checkpoint_sha256": "d4e51c763d9ff14a6aa731f223934138a573f267514c28962f135799fc4af69f",
+      "selection_report": "recovery-2026-07-30/multiclinic-four-model-development-v1/selection.json"
+    }
+  },
+  "shared-hierarchical-efficientnet_v2_s-multiclinic-v1": {
+    "state": "completed_ensemble_component",
+    "summary": "Исходный training report не сохранился; checkpoint вошёл в robust ensemble и использован как база dedicated gate/head экспериментов.",
+    "evidence": {
+      "best_checkpoint_sha256": "e1d39c4fcc9293f4abb4f620c96adfde8d32b4dfef5be3f3a56d4a3f25e59a81",
+      "selection_report": "recovery-2026-07-30/multiclinic-four-model-development-v1/selection.json"
+    }
+  }
+}
