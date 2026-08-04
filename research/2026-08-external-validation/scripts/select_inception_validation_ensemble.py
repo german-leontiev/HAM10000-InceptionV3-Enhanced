@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Select a raw-probability ensemble only on internal validation, then score both exposed tests."""
+
 from __future__ import annotations
 
 import argparse
@@ -10,12 +11,10 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
-
 import torch
-
 from evaluate_full_clean_inception import binary_metrics, multiclass_metrics, test_frame
-from inception_domain_common import CLASSES, CLASS_TO_INDEX, MALIGNANT, sha256
+from inception_domain_common import CLASS_TO_INDEX, CLASSES, MALIGNANT, sha256
+from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
 from train_full_clean_inception import choose_melanoma_threshold
 
 
@@ -27,10 +26,16 @@ def probabilities_from_training(training_dir: Path) -> tuple[np.ndarray, np.ndar
     probabilities = torch.softmax(
         torch.from_numpy(archive["raw_logits"]).float() / float(report["temperature"]), dim=1
     ).numpy()
-    return archive["references"].astype(np.int64), archive["image_ids"].astype(str), probabilities.astype(np.float32)
+    return (
+        archive["references"].astype(np.int64),
+        archive["image_ids"].astype(str),
+        probabilities.astype(np.float32),
+    )
 
 
-def probabilities_from_evaluation(evaluation_dir: Path, dataset: str) -> tuple[np.ndarray, np.ndarray]:
+def probabilities_from_evaluation(
+    evaluation_dir: Path, dataset: str
+) -> tuple[np.ndarray, np.ndarray]:
     frame = pd.read_csv(evaluation_dir / "predictions.csv")
     frame = frame.loc[(frame.dataset == dataset) & (frame.inference_view == "raw")].copy()
     if frame.image_id.duplicated().any():
@@ -48,8 +53,18 @@ def validation_metrics(references: np.ndarray, probabilities: np.ndarray) -> dic
     return {
         "accuracy": float(accuracy_score(references, predictions)),
         "balanced_accuracy": float(balanced_accuracy_score(references, predictions)),
-        "macro_f1": float(f1_score(references, predictions, labels=np.arange(len(CLASSES)), average="macro", zero_division=0)),
-        "malignant_sensitivity": float((truth_malignant & prediction_malignant).sum() / max(truth_malignant.sum(), 1)),
+        "macro_f1": float(
+            f1_score(
+                references,
+                predictions,
+                labels=np.arange(len(CLASSES)),
+                average="macro",
+                zero_division=0,
+            )
+        ),
+        "malignant_sensitivity": float(
+            (truth_malignant & prediction_malignant).sum() / max(truth_malignant.sum(), 1)
+        ),
     }
 
 
@@ -67,7 +82,13 @@ def combine(stack: np.ndarray, weights: np.ndarray) -> np.ndarray:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", nargs=3, action="append", metavar=("ID", "TRAINING_DIR", "EVALUATION_DIR"), required=True)
+    parser.add_argument(
+        "--model",
+        nargs=3,
+        action="append",
+        metavar=("ID", "TRAINING_DIR", "EVALUATION_DIR"),
+        required=True,
+    )
     parser.add_argument("--weight-step", type=float, default=0.05)
     parser.add_argument("--min-malignant-sensitivity", type=float, default=0.85)
     parser.add_argument("--output-dir", type=Path, required=True)
@@ -88,10 +109,14 @@ def main() -> None:
     for model_id, training_text, evaluation_text in args.model:
         training_dir = Path(training_text)
         evaluation_dir = Path(evaluation_text)
-        current_references, current_ids, current_probabilities = probabilities_from_training(training_dir)
+        current_references, current_ids, current_probabilities = probabilities_from_training(
+            training_dir
+        )
         if references is None:
             references, validation_ids = current_references, current_ids
-        elif not np.array_equal(references, current_references) or not np.array_equal(validation_ids, current_ids):
+        elif not np.array_equal(references, current_references) or not np.array_equal(
+            validation_ids, current_ids
+        ):
             raise RuntimeError("Validation cases/order differ between models")
         model_ids.append(model_id)
         validation_parts.append(current_probabilities)
@@ -121,7 +146,16 @@ def main() -> None:
         metrics = validation_metrics(references, probabilities)
         if metrics["malignant_sensitivity"] + 1e-12 < args.min_malignant_sensitivity:
             continue
-        candidates.append((metrics["macro_f1"], metrics["balanced_accuracy"], metrics["accuracy"], tuple(-weights), weights, metrics))
+        candidates.append(
+            (
+                metrics["macro_f1"],
+                metrics["balanced_accuracy"],
+                metrics["accuracy"],
+                tuple(-weights),
+                weights,
+                metrics,
+            )
+        )
     if not candidates:
         raise RuntimeError("No ensemble satisfies the malignant-sensitivity constraint")
     selected = max(candidates, key=lambda item: item[:4])
@@ -137,9 +171,14 @@ def main() -> None:
 
     views: dict[str, object] = {}
     prediction_rows: list[dict[str, object]] = []
-    for view, weights in (("validation_selected_raw_ensemble", selected_weights), ("equal_weight_raw_ensemble", equal_weights)):
+    for view, weights in (
+        ("validation_selected_raw_ensemble", selected_weights),
+        ("equal_weight_raw_ensemble", equal_weights),
+    ):
         validation_probabilities = combine(validation_stack, weights)
-        threshold, threshold_balanced = choose_melanoma_threshold(references, np.log(np.clip(validation_probabilities, 1e-8, 1.0)))
+        threshold, threshold_balanced = choose_melanoma_threshold(
+            references, np.log(np.clip(validation_probabilities, 1e-8, 1.0))
+        )
         test1_probabilities = combine(test_stacks["test1"], weights)
         test2_probabilities = combine(test_stacks["test2"], weights)
         views[view] = {
@@ -153,10 +192,17 @@ def main() -> None:
                 test1_probabilities[:, CLASS_TO_INDEX["mel"]],
                 threshold,
             ),
-            "test2": multiclass_metrics(test2.reference_code.astype(str).to_numpy(), test2_probabilities),
-            "weights": {model_id: float(weight) for model_id, weight in zip(model_ids, weights, strict=True)},
+            "test2": multiclass_metrics(
+                test2.reference_code.astype(str).to_numpy(), test2_probabilities
+            ),
+            "weights": {
+                model_id: float(weight) for model_id, weight in zip(model_ids, weights, strict=True)
+            },
         }
-        for dataset, frame, probabilities in (("test1", test1, test1_probabilities), ("test2", test2, test2_probabilities)):
+        for dataset, frame, probabilities in (
+            ("test1", test1, test1_probabilities),
+            ("test2", test2, test2_probabilities),
+        ):
             for index, image_id in enumerate(frame.image_id.astype(str)):
                 predicted_index = int(probabilities[index].argmax())
                 row: dict[str, object] = {
@@ -166,7 +212,12 @@ def main() -> None:
                     "image_id": image_id,
                     "predicted_code": CLASSES[predicted_index],
                 }
-                row.update({f"probability_{name}": float(probabilities[index, class_index]) for class_index, name in enumerate(CLASSES)})
+                row.update(
+                    {
+                        f"probability_{name}": float(probabilities[index, class_index])
+                        for class_index, name in enumerate(CLASSES)
+                    }
+                )
                 prediction_rows.append(row)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -183,8 +234,16 @@ def main() -> None:
             "weight_step": args.weight_step,
             "candidate_count_after_safety": len(candidates),
             "min_malignant_sensitivity": args.min_malignant_sensitivity,
-            "objective": ["macro_f1", "balanced_accuracy", "accuracy", "lexicographically_smallest_weights"],
-            "selected_weights": {model_id: float(weight) for model_id, weight in zip(model_ids, selected_weights, strict=True)},
+            "objective": [
+                "macro_f1",
+                "balanced_accuracy",
+                "accuracy",
+                "lexicographically_smallest_weights",
+            ],
+            "selected_weights": {
+                model_id: float(weight)
+                for model_id, weight in zip(model_ids, selected_weights, strict=True)
+            },
         },
         "views": views,
         "provenance": provenance,
@@ -196,7 +255,9 @@ def main() -> None:
         },
     }
     metrics_path = args.output_dir / "metrics.json"
-    metrics_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    metrics_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

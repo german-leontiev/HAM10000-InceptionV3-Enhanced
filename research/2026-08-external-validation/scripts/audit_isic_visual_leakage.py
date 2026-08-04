@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Find exact and near-duplicate test images in a hashed ISIC archive."""
+
 from __future__ import annotations
 
 import argparse
@@ -10,10 +11,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageOps
-
 from isic_image_hashes import center_crop, image_hashes
-
+from PIL import Image, ImageOps
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 
@@ -150,9 +149,7 @@ def main() -> None:
         with args.allow_manifest.open(newline="", encoding="utf-8-sig") as handle:
             reader = csv.DictReader(handle)
             if args.allow_path_column not in (reader.fieldnames or []):
-                raise SystemExit(
-                    f"Allow manifest has no {args.allow_path_column!r} column"
-                )
+                raise SystemExit(f"Allow manifest has no {args.allow_path_column!r} column")
             for row in reader:
                 allowed_paths.add(str(Path(row[args.allow_path_column]).resolve()))
         rows = [
@@ -206,26 +203,19 @@ def main() -> None:
                 if relative_path in path_to_index
             }
             candidate_indices = np.unique(
-                np.concatenate(
-                    (candidate_indices, np.fromiter(exact_by_index, dtype=np.int64))
-                )
+                np.concatenate((candidate_indices, np.fromiter(exact_by_index, dtype=np.int64)))
             )
             for index in candidate_indices:
                 relative_path = relative_paths[int(index)]
                 archive_id = archive_ids[int(index)]
                 exact_kinds = exact.get((relative_path, archive_id), set())
                 exact_content = bool(
-                    exact_kinds
-                    & {"file_sha256", "pixel_sha256", "normalized_sha256"}
+                    exact_kinds & {"file_sha256", "pixel_sha256", "normalized_sha256"}
                 )
                 archive_path = Path(relative_path)
                 if not archive_path.is_absolute():
                     archive_path = archive_root / archive_path
-                correlation = (
-                    1.0
-                    if exact_content
-                    else maximum_correlation(test_path, archive_path)
-                )
+                correlation = 1.0 if exact_content else maximum_correlation(test_path, archive_path)
                 perceptual_match = (
                     int(phash_distance[index]) <= args.phash_candidate_distance
                     and (
@@ -299,15 +289,9 @@ def main() -> None:
         },
         "summary": {
             "candidate_pairs": len(matches),
-            "confirmed_duplicate_pairs": sum(
-                bool(row["confirmed_duplicate"]) for row in matches
-            ),
+            "confirmed_duplicate_pairs": sum(bool(row["confirmed_duplicate"]) for row in matches),
             "excluded_archive_images": len(
-                {
-                    str(row["archive_relative_path"])
-                    for row in matches
-                    if row["exclude_from_train"]
-                }
+                {str(row["archive_relative_path"]) for row in matches if row["exclude_from_train"]}
             ),
             "test_images_with_exclusions": len(
                 {

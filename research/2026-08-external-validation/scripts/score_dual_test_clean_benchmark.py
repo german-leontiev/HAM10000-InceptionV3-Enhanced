@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Open references after blind inference and produce the two-test comparison."""
+
 from __future__ import annotations
 
 import argparse
@@ -20,7 +21,6 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
-
 
 ROOT = Path(".")
 BENCHMARK = ROOT / "recovery-2026-07-31/dual-test-clean-benchmark-v1"
@@ -45,7 +45,9 @@ def wilson(successes: int, total: int, z: float = 1.959963984540054) -> list[flo
     return [float(center - radius), float(center + radius)]
 
 
-def bootstrap_ci(metric, truth: np.ndarray, prediction: np.ndarray, rounds: int = 5000) -> list[float]:
+def bootstrap_ci(
+    metric, truth: np.ndarray, prediction: np.ndarray, rounds: int = 5000
+) -> list[float]:
     rng = np.random.default_rng(SEED)
     values = []
     for _ in range(rounds):
@@ -57,7 +59,9 @@ def bootstrap_ci(metric, truth: np.ndarray, prediction: np.ndarray, rounds: int 
     return [float(value) for value in np.quantile(values, [0.025, 0.975])]
 
 
-def binary_metrics(truth: np.ndarray, prediction: np.ndarray, score: np.ndarray | None = None) -> dict[str, object]:
+def binary_metrics(
+    truth: np.ndarray, prediction: np.ndarray, score: np.ndarray | None = None
+) -> dict[str, object]:
     tn, fp, fn, tp = confusion_matrix(truth, prediction, labels=[0, 1]).ravel()
     result = {
         "support": len(truth),
@@ -90,12 +94,17 @@ def multiclass_metrics(truth: np.ndarray, prediction: np.ndarray) -> dict[str, o
         "accuracy_ci95": wilson(int((truth == prediction).sum()), len(truth)),
         "balanced_accuracy": float(balanced_accuracy_score(truth, prediction)),
         "balanced_accuracy_ci95": bootstrap_ci(balanced_accuracy_score, truth, prediction),
-        "macro_f1": float(f1_score(truth, prediction, labels=CLASSES, average="macro", zero_division=0)),
+        "macro_f1": float(
+            f1_score(truth, prediction, labels=CLASSES, average="macro", zero_division=0)
+        ),
         "macro_f1_ci95": bootstrap_ci(
             lambda y, p: f1_score(y, p, labels=CLASSES, average="macro", zero_division=0),
-            truth, prediction,
+            truth,
+            prediction,
         ),
-        "weighted_f1": float(f1_score(truth, prediction, labels=CLASSES, average="weighted", zero_division=0)),
+        "weighted_f1": float(
+            f1_score(truth, prediction, labels=CLASSES, average="weighted", zero_division=0)
+        ),
         "malignant_sensitivity": float(tp / (tp + fn)),
         "benign_specificity": float(tn / (tn + fp)),
         "per_class_recall": dict(zip(CLASSES, (float(value) for value in recalls), strict=True)),
@@ -117,7 +126,8 @@ def test1_score(prediction_path: Path) -> tuple[dict[str, object], pd.DataFrame]
         merged = references.merge(frame, on="image_id", validate="one_to_one")
         predicted = (merged.predicted_code == "mel").astype(np.int64).to_numpy()
         models[model] = binary_metrics(
-            merged.reference_binary.to_numpy(dtype=np.int64), predicted,
+            merged.reference_binary.to_numpy(dtype=np.int64),
+            predicted,
             merged.probability_mel.to_numpy(dtype=float),
         )
 
@@ -133,13 +143,19 @@ def test1_score(prediction_path: Path) -> tuple[dict[str, object], pd.DataFrame]
         paired[key] = {}
         human_correct = human_prediction == truth
         for model, model_frame in predictions.groupby("model", sort=False):
-            model_ordered = references[["image_id"]].merge(model_frame, on="image_id", validate="one_to_one")
+            model_ordered = references[["image_id"]].merge(
+                model_frame, on="image_id", validate="one_to_one"
+            )
             model_prediction = (model_ordered.predicted_code == "mel").to_numpy(dtype=np.int64)
             model_correct = model_prediction == truth
             model_only = int((model_correct & ~human_correct).sum())
             human_only = int((human_correct & ~model_correct).sum())
             discordant = model_only + human_only
-            p_value = 1.0 if discordant == 0 else float(binomtest(min(model_only, human_only), discordant, 0.5).pvalue)
+            p_value = (
+                1.0
+                if discordant == 0
+                else float(binomtest(min(model_only, human_only), discordant, 0.5).pvalue)
+            )
             paired[key][model] = {
                 "accuracy_difference": float(model_correct.mean() - human_correct.mean()),
                 "model_only_correct": model_only,
@@ -156,23 +172,42 @@ def test2_score(prediction_path: Path) -> tuple[dict[str, object], pd.DataFrame]
     for model, frame in predictions.groupby("model", sort=False):
         merged = references.merge(frame, on="image_id", validate="one_to_one")
         models[model] = multiclass_metrics(
-            merged.reference_code.astype(str).to_numpy(), merged.predicted_code.astype(str).to_numpy()
+            merged.reference_code.astype(str).to_numpy(),
+            merged.predicted_code.astype(str).to_numpy(),
         )
-    physician = json.loads((BENCHMARK / "test2/physician_aggregate.json").read_text(encoding="utf-8"))
+    physician = json.loads(
+        (BENCHMARK / "test2/physician_aggregate.json").read_text(encoding="utf-8")
+    )
     group_rows = physician["tables"][0]
     groups = {
-        row[0]: {"n": int(row[1]), "mean_accuracy": float(row[2]) / 100, "median_accuracy": float(row[3]) / 100,
-                 "sd": float(row[4]) / 100, "min": float(row[5]) / 100, "max": float(row[6]) / 100}
+        row[0]: {
+            "n": int(row[1]),
+            "mean_accuracy": float(row[2]) / 100,
+            "median_accuracy": float(row[3]) / 100,
+            "sd": float(row[4]) / 100,
+            "min": float(row[5]) / 100,
+            "max": float(row[6]) / 100,
+        }
         for row in group_rows[1:]
     }
     recall_rows = physician["tables"][1]
     columns = recall_rows[0][1:]
-    label_map = {"Невус": "nv", "Меланома": "mel", "БКК": "bcc", "СК": "bkl", "ДФ": "df", "АК": "akiec", "СП": "vasc"}
+    label_map = {
+        "Невус": "nv",
+        "Меланома": "mel",
+        "БКК": "bcc",
+        "СК": "bkl",
+        "ДФ": "df",
+        "АК": "akiec",
+        "СП": "vasc",
+    }
     per_class = {column: {} for column in columns}
     for row in recall_rows[1:]:
         for column, value in zip(columns, row[1:], strict=True):
             per_class[column][label_map[row[0]]] = float(value) / 100
-    physician_macro_recall = {column: float(np.mean(list(values.values()))) for column, values in per_class.items()}
+    physician_macro_recall = {
+        column: float(np.mean(list(values.values()))) for column, values in per_class.items()
+    }
     return {
         "models": models,
         "physician_groups": groups,
@@ -196,7 +231,10 @@ def markdown_report(result: dict[str, object]) -> str:
     lines = [
         "# Сравнение моделей и людей на двух ретроспективных тестах",
         "",
-        "Дата расчёта: 2026-07-31. Все 200 тестовых изображений исключены из supervised обучения базовых нейросетей.",
+        (
+            "Дата расчёта: 2026-07-31. Все 200 тестовых изображений "
+            "исключены из обучения базовых нейросетей."
+        ),
         "",
         "## Тест 1 — ISIC 2016, меланома / не меланома, n=100",
         "",
@@ -204,43 +242,110 @@ def markdown_report(result: dict[str, object]) -> str:
         "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for name, metrics in result["test1"]["models"].items():
-        lines.append(f"| {names.get(name, name)} | {fmt(metrics['accuracy'])} | {fmt(metrics['balanced_accuracy'])} | {fmt(metrics['sensitivity'])} | {fmt(metrics['specificity'])} | {fmt(metrics['f1'])} | {fmt(metrics['roc_auc'])} |")
+        lines.append(
+            f"| {names.get(name, name)} | {fmt(metrics['accuracy'])} | "
+            f"{fmt(metrics['balanced_accuracy'])} | {fmt(metrics['sensitivity'])} | "
+            f"{fmt(metrics['specificity'])} | {fmt(metrics['f1'])} | "
+            f"{fmt(metrics['roc_auc'])} |"
+        )
     for name, metrics in result["test1"]["humans"].items():
-        lines.append(f"| {name} | {fmt(metrics['accuracy'])} | {fmt(metrics['balanced_accuracy'])} | {fmt(metrics['sensitivity'])} | {fmt(metrics['specificity'])} | {fmt(metrics['f1'])} | {fmt(metrics['roc_auc'])} |")
-    lines.extend([
-        "",
-        "## Тест 2 — ведомственные RDDIST, 7 классов, n=100",
-        "",
-        "| Модель | Accuracy | Balanced acc. | Macro-F1 | Weighted-F1 | Malignant sens. | Benign spec. |",
-        "|---|---:|---:|---:|---:|---:|---:|",
-    ])
+        lines.append(
+            f"| {name} | {fmt(metrics['accuracy'])} | "
+            f"{fmt(metrics['balanced_accuracy'])} | {fmt(metrics['sensitivity'])} | "
+            f"{fmt(metrics['specificity'])} | {fmt(metrics['f1'])} | "
+            f"{fmt(metrics['roc_auc'])} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## Тест 2 — ведомственные RDDIST, 7 классов, n=100",
+            "",
+            (
+                "| Модель | Доля правильных ответов | Средняя чувствительность | "
+                "Макро-F1 | Взвешенная F1 | Чувствительность к злокачественным | "
+                "Специфичность к доброкачественным |"
+            ),
+            "|---|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
     for name, metrics in result["test2"]["models"].items():
-        lines.append(f"| {names.get(name, name)} | {fmt(metrics['accuracy'])} | {fmt(metrics['balanced_accuracy'])} | {fmt(metrics['macro_f1'])} | {fmt(metrics['weighted_f1'])} | {fmt(metrics['malignant_sensitivity'])} | {fmt(metrics['benign_specificity'])} |")
-    lines.extend([
-        "",
-        "Сводные accuracy людей: ординаторы Р1 52,4%, Р2 65,2%; без опыта Р1 62,1%, Р2 72,3%; опытные Р1 72,0%, Р2 75,5%. По формулировке исходного документа Р1 — без анамнеза, Р2 — с анамнезом и клинической картиной.",
-        "",
-        "## Интерпретация",
-        "",
-    ])
-    best1 = max(result["test1"]["models"].items(), key=lambda item: (item[1]["balanced_accuracy"], item[1]["accuracy"]))
-    best2 = max(result["test2"]["models"].items(), key=lambda item: (item[1]["balanced_accuracy"], item[1]["accuracy"]))
-    lines.append(f"- На тесте 1 лучший баланс классов у **{names.get(best1[0], best1[0])}**: accuracy {fmt(best1[1]['accuracy'])}%, balanced accuracy {fmt(best1[1]['balanced_accuracy'])}%, ROC-AUC {fmt(best1[1]['roc_auc'])}%.")
-    lines.append(f"- На тесте 2 лучший баланс классов у **{names.get(best2[0], best2[0])}**: accuracy {fmt(best2[1]['accuracy'])}%, balanced accuracy {fmt(best2[1]['balanced_accuracy'])}%, macro-F1 {fmt(best2[1]['macro_f1'])}%.")
-    experienced_r1 = result["test2"]["physician_groups"]["С опытом — раунд 1 (без анамнеза)"]["mean_accuracy"]
-    experienced_r2 = result["test2"]["physician_groups"]["С опытом — раунд 2 (с анамнезом)"]["mean_accuracy"]
-    lines.append(f"- По accuracy теста 2 этот результат отличается от среднего опытных врачей Р1 ({fmt(experienced_r1)}%) на {100*(best2[1]['accuracy']-experienced_r1):+.1f} п.п., от Р2 ({fmt(experienced_r2)}%) на {100*(best2[1]['accuracy']-experienced_r2):+.1f} п.п.")
+        lines.append(
+            f"| {names.get(name, name)} | {fmt(metrics['accuracy'])} | "
+            f"{fmt(metrics['balanced_accuracy'])} | {fmt(metrics['macro_f1'])} | "
+            f"{fmt(metrics['weighted_f1'])} | "
+            f"{fmt(metrics['malignant_sensitivity'])} | "
+            f"{fmt(metrics['benign_specificity'])} |"
+        )
+    lines.extend(
+        [
+            "",
+            (
+                "Сводная доля правильных ответов людей: ординаторы Р1 52,4%, "
+                "Р2 65,2%; без опыта Р1 62,1%, Р2 72,3%; опытные Р1 72,0%, "
+                "Р2 75,5%. По формулировке исходного документа Р1 — без анамнеза, "
+                "Р2 — с анамнезом и клинической картиной."
+            ),
+            "",
+            "## Интерпретация",
+            "",
+        ]
+    )
+    best1 = max(
+        result["test1"]["models"].items(),
+        key=lambda item: (item[1]["balanced_accuracy"], item[1]["accuracy"]),
+    )
+    best2 = max(
+        result["test2"]["models"].items(),
+        key=lambda item: (item[1]["balanced_accuracy"], item[1]["accuracy"]),
+    )
+    lines.append(
+        f"- На тесте 1 лучший баланс классов у "
+        f"**{names.get(best1[0], best1[0])}**: доля правильных ответов "
+        f"{fmt(best1[1]['accuracy'])}%, средняя чувствительность "
+        f"{fmt(best1[1]['balanced_accuracy'])}%, ROC-AUC {fmt(best1[1]['roc_auc'])}%."
+    )
+    lines.append(
+        f"- На тесте 2 лучший баланс классов у "
+        f"**{names.get(best2[0], best2[0])}**: доля правильных ответов "
+        f"{fmt(best2[1]['accuracy'])}%, средняя чувствительность "
+        f"{fmt(best2[1]['balanced_accuracy'])}%, макро-F1 "
+        f"{fmt(best2[1]['macro_f1'])}%."
+    )
+    experienced_r1 = result["test2"]["physician_groups"]["С опытом — раунд 1 (без анамнеза)"][
+        "mean_accuracy"
+    ]
+    experienced_r2 = result["test2"]["physician_groups"]["С опытом — раунд 2 (с анамнезом)"][
+        "mean_accuracy"
+    ]
+    lines.append(
+        f"- По доле правильных ответов теста 2 этот результат отличается "
+        f"от среднего опытных врачей Р1 ({fmt(experienced_r1)}%) на "
+        f"{100 * (best2[1]['accuracy'] - experienced_r1):+.1f} п.п., "
+        f"от Р2 ({fmt(experienced_r2)}%) на "
+        f"{100 * (best2[1]['accuracy'] - experienced_r2):+.1f} п.п."
+    )
     selection_disclosure = (
         " Финальная конфигурация экспертов выбрана после раскрытия меток Test 2; "
         "её Test 2-метрики являются development-результатом."
         if result["validity"].get("test2_labels_used_for_expert_source_selection")
         else ""
     )
-    lines.extend([
-        "- Это ретроспективный аудит, а не независимое доказательство превосходства: оба набора ранее были доступны, Test 1 публичный, Test 2 уже участвовал в разработке; возможное пересечение публичного foundation pretraining DermLIP проверить нельзя."
-        + selection_disclosure,
-        "- Для Test 2 нет ответов каждого врача по каждому изображению, поэтому paired-тест и человеческий Macro-F1 посчитать невозможно. Сравнение с людьми там описательное.",
-    ])
+    lines.extend(
+        [
+            (
+                "- Это ретроспективный аудит, а не независимое доказательство "
+                "превосходства: оба набора ранее были доступны, Тест 1 публичный, "
+                "Тест 2 уже участвовал в разработке; возможное пересечение "
+                "публичного предварительного обучения DermLIP проверить нельзя."
+            )
+            + selection_disclosure,
+            (
+                "- Для Теста 2 нет ответов каждого врача по каждому изображению, "
+                "поэтому парный тест и человеческую макроусреднённую F1-меру "
+                "посчитать невозможно. Сравнение с людьми там описательное."
+            ),
+        ]
+    )
     return "\n".join(lines) + "\n"
 
 
@@ -289,7 +394,9 @@ def main() -> None:
     }
     args.output_dir.mkdir(parents=True, exist_ok=True)
     result_path = args.output_dir / "metrics.json"
-    result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    result_path.write_text(
+        json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     report_path = args.output_dir / "short_report_ru.md"
     report_path.write_text(markdown_report(result), encoding="utf-8")
     print(report_path.read_text(encoding="utf-8"))

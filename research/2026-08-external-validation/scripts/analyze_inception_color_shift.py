@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Measure acquisition/color shift between clean ISIC training data and both tests."""
+
 from __future__ import annotations
 
 import argparse
@@ -10,17 +11,25 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from inception_domain_common import pil_to_float, sha256, srgb_to_lab, valid_color_pixels
 from PIL import Image
 from scipy.stats import wasserstein_distance
-
-from inception_domain_common import pil_to_float, sha256, srgb_to_lab, valid_color_pixels
-
 
 ROOT = Path(".")
 BENCHMARK = ROOT / "recovery-2026-07-31/dual-test-clean-benchmark-v1"
 FEATURES = (
-    "rgb_r", "rgb_g", "rgb_b", "lab_l", "lab_a", "lab_b", "chroma",
-    "saturation", "red_excess", "blue_excess", "r_over_g", "b_over_g",
+    "rgb_r",
+    "rgb_g",
+    "rgb_b",
+    "lab_l",
+    "lab_a",
+    "lab_b",
+    "chroma",
+    "saturation",
+    "red_excess",
+    "blue_excess",
+    "r_over_g",
+    "b_over_g",
 )
 
 
@@ -102,16 +111,25 @@ def main() -> None:
         train = train.sample(n=args.train_limit, random_state=args.seed).sort_values("image_id")
     train["dataset"] = "train"
     input_frame = pd.concat(
-        [train[["dataset", "image_id", "file_path", "dx", "attribution"]], test_frame("test1"), test_frame("test2")],
+        [
+            train[["dataset", "image_id", "file_path", "dx", "attribution"]],
+            test_frame("test1"),
+            test_frame("test2"),
+        ],
         ignore_index=True,
     )
-    items = [tuple(str(value) for value in row) for row in input_frame.itertuples(index=False, name=None)]
+    items = [
+        tuple(str(value) for value in row) for row in input_frame.itertuples(index=False, name=None)
+    ]
     with ProcessPoolExecutor(max_workers=args.workers) as executor:
         rows = list(executor.map(describe_one, items, chunksize=24))
     features = pd.DataFrame(rows)
     errors = features.loc[features.error.fillna("") != ""]
     if len(errors):
-        raise RuntimeError(f"Color feature extraction failed for {len(errors)} images: {errors.head().to_dict('records')}")
+        error_sample = errors.head().to_dict("records")
+        raise RuntimeError(
+            f"Color feature extraction failed for {len(errors)} images: {error_sample}"
+        )
 
     summaries = []
     for dataset, frame in features.groupby("dataset", sort=False):
@@ -146,8 +164,12 @@ def main() -> None:
                     "train_mean": float(source_values.mean()),
                     "test_mean": float(target_values.mean()),
                     "absolute_delta": float(target_values.mean() - source_values.mean()),
-                    "standardized_mean_difference": float((target_values.mean() - source_values.mean()) / max(pooled, 1e-8)),
-                    "wasserstein_distance": float(wasserstein_distance(source_values, target_values)),
+                    "standardized_mean_difference": float(
+                        (target_values.mean() - source_values.mean()) / max(pooled, 1e-8)
+                    ),
+                    "wasserstein_distance": float(
+                        wasserstein_distance(source_values, target_values)
+                    ),
                 }
             )
     comparison = pd.DataFrame(comparisons)
@@ -158,7 +180,9 @@ def main() -> None:
     global_variance = np.maximum((lab_stds**2 + lab_means**2).mean(axis=0) - global_mean**2, 1e-6)
     reference = {
         "schema_version": 1,
-        "derivation": "macro-averaged train-image pixel moments; validation and both tests excluded",
+        "derivation": (
+            "macro-averaged train-image pixel moments; validation and both tests excluded"
+        ),
         "sample_images": len(train_features),
         "lab_mean": [float(value) for value in global_mean],
         "lab_std": [float(value) for value in np.sqrt(global_variance)],
@@ -173,7 +197,9 @@ def main() -> None:
     features.to_csv(feature_path, index=False)
     summary.to_csv(summary_path, index=False)
     comparison.to_csv(comparison_path, index=False)
-    reference_path.write_text(json.dumps(reference, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    reference_path.write_text(
+        json.dumps(reference, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
     key_rows = comparison.loc[
         comparison.feature.isin(["lab_a", "lab_b", "red_excess", "r_over_g", "lab_l", "saturation"])
@@ -181,15 +207,25 @@ def main() -> None:
     report = {
         "experiment": "quantitative color and illumination domain-shift audit",
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "dataset_sizes": {name: int(count) for name, count in features.dataset.value_counts().items()},
+        "dataset_sizes": {
+            name: int(count) for name, count in features.dataset.value_counts().items()
+        },
         "train_sampling": "deterministic random sample without validation images",
         "key_shift_rows": key_rows.to_dict("records"),
         "warmth_hypothesis": {
             "test2_higher_lab_a_than_train": bool(
-                key_rows.loc[(key_rows.comparison == "train_vs_test2") & (key_rows.feature == "lab_a"), "absolute_delta"].iloc[0] > 0
+                key_rows.loc[
+                    (key_rows.comparison == "train_vs_test2") & (key_rows.feature == "lab_a"),
+                    "absolute_delta",
+                ].iloc[0]
+                > 0
             ),
             "test2_higher_red_excess_than_train": bool(
-                key_rows.loc[(key_rows.comparison == "train_vs_test2") & (key_rows.feature == "red_excess"), "absolute_delta"].iloc[0] > 0
+                key_rows.loc[
+                    (key_rows.comparison == "train_vs_test2") & (key_rows.feature == "red_excess"),
+                    "absolute_delta",
+                ].iloc[0]
+                > 0
             ),
         },
         "artifacts": {

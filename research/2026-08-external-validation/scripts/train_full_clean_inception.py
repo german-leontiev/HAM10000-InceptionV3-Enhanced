@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Train one frozen full-clean InceptionV3 variant without either retrospective test."""
+
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import queue
 import threading
 import time
@@ -14,28 +14,24 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score, recall_score
-
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader, WeightedRandomSampler
-from torch.utils.data._utils.collate import default_collate
-
 from inception_domain_common import (
-    CLASSES,
     CLASS_TO_INDEX,
+    CLASSES,
     FocalLoss,
     ManifestDataset,
     apply_mixup_cutmix,
     build_model,
     build_transform,
-    seed_worker,
     set_dropblock_probability,
     set_seed,
     sha256,
     split_outputs,
 )
-
+from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score, recall_score
+from torch.utils.data import WeightedRandomSampler
+from torch.utils.data._utils.collate import default_collate
 
 ROOT = Path(".")
 VARIANTS = ("baseline_exact", "improved_bug_compatible", "improved_fixed", "improved_color_robust")
@@ -45,9 +41,15 @@ class ThreadPrefetchLoader:
     """Decode/augment samples in threads without PyTorch shared-memory IPC."""
 
     def __init__(
-        self, dataset: ManifestDataset, batch_size: int, *, shuffle: bool = False,
-        sampler: WeightedRandomSampler | None = None, generator: torch.Generator | None = None,
-        threads: int = 4, prefetch_batches: int = 2,
+        self,
+        dataset: ManifestDataset,
+        batch_size: int,
+        *,
+        shuffle: bool = False,
+        sampler: WeightedRandomSampler | None = None,
+        generator: torch.Generator | None = None,
+        threads: int = 4,
+        prefetch_batches: int = 2,
     ):
         self.dataset = dataset
         self.batch_size = batch_size
@@ -68,7 +70,10 @@ class ThreadPrefetchLoader:
             indices = torch.randperm(len(self.dataset), generator=self.generator).tolist()
         else:
             indices = list(range(len(self.dataset)))
-        batches = [indices[start : start + self.batch_size] for start in range(0, len(indices), self.batch_size)]
+        batches = [
+            indices[start : start + self.batch_size]
+            for start in range(0, len(indices), self.batch_size)
+        ]
         output: queue.Queue[object] = queue.Queue(maxsize=self.prefetch_batches)
         sentinel = object()
 
@@ -97,17 +102,29 @@ class ThreadPrefetchLoader:
 
 def metrics_from_logits(references: np.ndarray, logits: np.ndarray) -> dict[str, object]:
     predictions = logits.argmax(axis=1)
-    recalls = recall_score(references, predictions, labels=np.arange(len(CLASSES)), average=None, zero_division=0)
+    recalls = recall_score(
+        references, predictions, labels=np.arange(len(CLASSES)), average=None, zero_division=0
+    )
     return {
         "support": len(references),
         "accuracy": float(accuracy_score(references, predictions)),
         "balanced_accuracy": float(balanced_accuracy_score(references, predictions)),
-        "macro_f1": float(f1_score(references, predictions, labels=np.arange(len(CLASSES)), average="macro", zero_division=0)),
+        "macro_f1": float(
+            f1_score(
+                references,
+                predictions,
+                labels=np.arange(len(CLASSES)),
+                average="macro",
+                zero_division=0,
+            )
+        ),
         "per_class_recall": {name: float(recalls[index]) for index, name in enumerate(CLASSES)},
     }
 
 
-def infer(model: nn.Module, loader: object, device: torch.device) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def infer(
+    model: nn.Module, loader: object, device: torch.device
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     model.eval()
     references: list[np.ndarray] = []
     logits: list[np.ndarray] = []
@@ -141,7 +158,9 @@ def choose_temperature(references: np.ndarray, logits: np.ndarray) -> tuple[floa
     references_tensor = torch.from_numpy(references)
     best = (float("inf"), 1.0)
     for temperature in np.linspace(0.50, 3.00, 251):
-        loss = float(nn.functional.cross_entropy(logits_tensor / float(temperature), references_tensor))
+        loss = float(
+            nn.functional.cross_entropy(logits_tensor / float(temperature), references_tensor)
+        )
         if (loss, abs(float(temperature) - 1.0)) < (best[0], abs(best[1] - 1.0)):
             best = (loss, float(temperature))
     return best[1], best[0]
@@ -162,7 +181,12 @@ def main() -> None:
     parser.add_argument("--max-epochs", type=int, default=40)
     parser.add_argument("--patience", type=int, default=7)
     parser.add_argument("--batch-size", type=int, default=16)
-    parser.add_argument("--workers", type=int, default=4, help="Threaded image-decode workers; no multiprocessing IPC")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=4,
+        help="Threaded image-decode workers; no multiprocessing IPC",
+    )
     parser.add_argument("--seed", type=int, default=20260803)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument(
@@ -181,7 +205,9 @@ def main() -> None:
         cache = pd.read_csv(args.resize_cache_manifest)
         if cache.image_id.duplicated().any() or len(cache) != len(frame):
             raise RuntimeError("Resize cache manifest cardinality mismatch")
-        frame = frame.merge(cache[["image_id", "cache_file_path"]], on="image_id", validate="one_to_one")
+        frame = frame.merge(
+            cache[["image_id", "cache_file_path"]], on="image_id", validate="one_to_one"
+        )
         if not frame.cache_file_path.map(lambda value: Path(str(value)).is_file()).all():
             raise FileNotFoundError("Resize cache has missing files")
         frame["file_path"] = frame.cache_file_path
@@ -194,9 +220,15 @@ def main() -> None:
         raise RuntimeError(f"Variant {args.variant} was not precommitted")
     color_reference = json.loads(args.color_reference.read_text(encoding="utf-8"))
     train_color_mode = "color_robust" if args.variant == "improved_color_robust" else "raw"
-    train_transform = build_transform(train=True, image_size=299, color_mode=train_color_mode, target=color_reference)
-    raw_transform = build_transform(train=False, image_size=299, color_mode="raw", target=color_reference)
-    warm_transform = build_transform(train=False, image_size=299, color_mode="warm_stress", target=color_reference)
+    train_transform = build_transform(
+        train=True, image_size=299, color_mode=train_color_mode, target=color_reference
+    )
+    raw_transform = build_transform(
+        train=False, image_size=299, color_mode="raw", target=color_reference
+    )
+    warm_transform = build_transform(
+        train=False, image_size=299, color_mode="warm_stress", target=color_reference
+    )
     train_dataset = ManifestDataset(train_frame, train_transform)
     validation_dataset = ManifestDataset(validation_frame, raw_transform)
     warm_dataset = ManifestDataset(validation_frame, warm_transform)
@@ -204,29 +236,43 @@ def main() -> None:
     generator = torch.Generator().manual_seed(args.seed)
     improved = args.variant != "baseline_exact"
     if improved:
-        counts = train_frame.dx.map(CLASS_TO_INDEX).value_counts().sort_index().to_numpy(dtype=float)
+        counts = (
+            train_frame.dx.map(CLASS_TO_INDEX).value_counts().sort_index().to_numpy(dtype=float)
+        )
         class_weights = 1.0 / counts
         sample_weights = train_frame.dx.map(
             {name: float(class_weights[index]) for index, name in enumerate(CLASSES)}
         ).to_numpy(dtype=float)
         sampler = WeightedRandomSampler(
             torch.as_tensor(sample_weights, dtype=torch.double),
-            num_samples=len(sample_weights), replacement=True, generator=generator,
+            num_samples=len(sample_weights),
+            replacement=True,
+            generator=generator,
         )
         train_loader = ThreadPrefetchLoader(
-            train_dataset, args.batch_size, sampler=sampler, generator=generator,
+            train_dataset,
+            args.batch_size,
+            sampler=sampler,
+            generator=generator,
             threads=max(1, args.workers),
         )
     else:
         train_loader = ThreadPrefetchLoader(
-            train_dataset, args.batch_size, shuffle=True, generator=generator,
+            train_dataset,
+            args.batch_size,
+            shuffle=True,
+            generator=generator,
             threads=max(1, args.workers),
         )
     validation_loader = ThreadPrefetchLoader(
-        validation_dataset, args.batch_size * 2, threads=max(1, args.workers),
+        validation_dataset,
+        args.batch_size * 2,
+        threads=max(1, args.workers),
     )
     warm_loader = ThreadPrefetchLoader(
-        warm_dataset, args.batch_size * 2, threads=max(1, args.workers),
+        warm_dataset,
+        args.batch_size * 2,
+        threads=max(1, args.workers),
     )
 
     model = build_model(args.variant, pretrained=True).to(device)
@@ -235,8 +281,12 @@ def main() -> None:
         if args.variant != "improved_color_robust":
             raise RuntimeError("--init-checkpoint is restricted to improved_color_robust")
         source = torch.load(args.init_checkpoint, map_location=device, weights_only=False)
-        if source.get("variant") != "improved_fixed" or source.get("split_sha256") != sha256(args.split):
-            raise RuntimeError("Color-robust initialization must be improved_fixed on the identical split")
+        if source.get("variant") != "improved_fixed" or source.get("split_sha256") != sha256(
+            args.split
+        ):
+            raise RuntimeError(
+                "Color-robust initialization must be improved_fixed on the identical split"
+            )
         model.load_state_dict(source["model_state_dict"])
         initialization = {
             "checkpoint": str(args.init_checkpoint),
@@ -247,8 +297,8 @@ def main() -> None:
     criterion: nn.Module = FocalLoss(1.5, 0.05) if improved else nn.CrossEntropyLoss()
     if improved:
         optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=1e-4)
-        scheduler: torch.optim.lr_scheduler.LRScheduler | None = torch.optim.lr_scheduler.CosineAnnealingLR(
-            optimizer, T_max=max(10, args.max_epochs)
+        scheduler: torch.optim.lr_scheduler.LRScheduler | None = (
+            torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(10, args.max_epochs))
         )
     else:
         optimizer = torch.optim.Adam(model.parameters(), lr=1e-4)
@@ -297,15 +347,21 @@ def main() -> None:
             images = images.to(device, non_blocking=True)
             labels = labels.to(device, non_blocking=True)
             if improved:
-                images, labels_a, labels_b, lam = apply_mixup_cutmix(images, labels, mix_probability)
+                images, labels_a, labels_b, lam = apply_mixup_cutmix(
+                    images, labels, mix_probability
+                )
             else:
                 labels_a, labels_b, lam = labels, labels, 1.0
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast("cuda", dtype=torch.float16):
                 logits, auxiliary = split_outputs(model(images))
-                main_loss = lam * criterion(logits, labels_a) + (1 - lam) * criterion(logits, labels_b)
+                main_loss = lam * criterion(logits, labels_a) + (1 - lam) * criterion(
+                    logits, labels_b
+                )
                 if improved and auxiliary is not None:
-                    auxiliary_loss = lam * criterion(auxiliary, labels_a) + (1 - lam) * criterion(auxiliary, labels_b)
+                    auxiliary_loss = lam * criterion(auxiliary, labels_a) + (1 - lam) * criterion(
+                        auxiliary, labels_b
+                    )
                     loss = main_loss + 0.3 * auxiliary_loss
                 else:
                     loss = main_loss
@@ -317,7 +373,12 @@ def main() -> None:
             scaler.update()
             running_loss += float(loss.detach())
             if step % 100 == 0:
-                print(f"variant={args.variant} epoch={epoch} step={step}/{len(train_loader)} loss={running_loss/step:.5f}", flush=True)
+                print(
+                    f"variant={args.variant} epoch={epoch} "
+                    f"step={step}/{len(train_loader)} "
+                    f"loss={running_loss / step:.5f}",
+                    flush=True,
+                )
         if scheduler is not None:
             scheduler.step()
 
@@ -337,7 +398,11 @@ def main() -> None:
         history.append(row)
         print(json.dumps(row, ensure_ascii=False), flush=True)
 
-        candidate = (float(validation_metrics["macro_f1"]), float(validation_metrics["balanced_accuracy"]), -epoch)
+        candidate = (
+            float(validation_metrics["macro_f1"]),
+            float(validation_metrics["balanced_accuracy"]),
+            -epoch,
+        )
         incumbent = (best_macro_f1, best_balanced, -best_epoch)
         if candidate > incumbent:
             best_epoch = epoch
@@ -386,15 +451,21 @@ def main() -> None:
     model.load_state_dict(checkpoint["model_state_dict"])
     references, raw_logits, raw_indices = infer(model, validation_loader, device)
     warm_references, warm_logits, warm_indices = infer(model, warm_loader, device)
-    if not np.array_equal(raw_indices, warm_indices) or not np.array_equal(references, warm_references):
+    if not np.array_equal(raw_indices, warm_indices) or not np.array_equal(
+        references, warm_references
+    ):
         raise RuntimeError("Raw/warm validation order mismatch")
     raw_metrics = metrics_from_logits(references, raw_logits)
     warm_metrics = metrics_from_logits(warm_references, warm_logits)
-    melanoma_threshold, melanoma_threshold_balanced = choose_melanoma_threshold(references, raw_logits)
+    melanoma_threshold, melanoma_threshold_balanced = choose_melanoma_threshold(
+        references, raw_logits
+    )
     temperature, calibrated_nll = choose_temperature(references, raw_logits)
     np.savez_compressed(
         args.output_dir / "validation_logits.npz",
-        references=references, raw_logits=raw_logits, warm_logits=warm_logits,
+        references=references,
+        raw_logits=raw_logits,
+        warm_logits=warm_logits,
         image_ids=validation_frame.image_id.astype(str).to_numpy(),
     )
     checkpoint.update(
@@ -433,8 +504,12 @@ def main() -> None:
         "split_sha256": sha256(args.split),
         "precommit_sha256": sha256(args.precommit),
         "color_reference_sha256": sha256(args.color_reference),
-        "resize_cache_manifest": str(args.resize_cache_manifest) if args.resize_cache_manifest else None,
-        "resize_cache_manifest_sha256": sha256(args.resize_cache_manifest) if args.resize_cache_manifest else None,
+        "resize_cache_manifest": str(args.resize_cache_manifest)
+        if args.resize_cache_manifest
+        else None,
+        "resize_cache_manifest_sha256": sha256(args.resize_cache_manifest)
+        if args.resize_cache_manifest
+        else None,
         "initialization": initialization,
         "source_compatibility": {
             "baseline_sha256": sha256(ROOT / "baseline.py"),
@@ -443,7 +518,9 @@ def main() -> None:
             "amp_and_early_stopping_added_for_compute_safety": True,
         },
     }
-    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    report_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     print(json.dumps(report, ensure_ascii=False, indent=2), flush=True)
 
 

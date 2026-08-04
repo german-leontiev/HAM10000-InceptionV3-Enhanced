@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Create and strictly validate the final ISIC ingestion integrity report."""
+
 from __future__ import annotations
 
 import argparse
@@ -39,7 +40,9 @@ def main() -> None:
     args = parser.parse_args()
 
     local_files = [
-        entry for entry in os.scandir(args.images_dir.resolve()) if entry.is_file() and not entry.name.startswith(".")
+        entry
+        for entry in os.scandir(args.images_dir.resolve())
+        if entry.is_file() and not entry.name.startswith(".")
     ]
     local_extensions = Counter(Path(entry.name).suffix.lower() for entry in local_files)
     local_bytes = sum(entry.stat().st_size for entry in local_files)
@@ -64,7 +67,8 @@ def main() -> None:
     profiles = {
         str(profile): count
         for profile, count in connection.execute(
-            "SELECT COALESCE(hash_profile, 'unavailable'), COUNT(*) FROM image_hashes GROUP BY hash_profile"
+            "SELECT COALESCE(hash_profile, 'unavailable'), COUNT(*) "
+            "FROM image_hashes GROUP BY hash_profile"
         )
     }
     connection.close()
@@ -125,7 +129,9 @@ def main() -> None:
     if not all(checks.values()):
         raise SystemExit(f"Integrity checks failed: {checks}")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    args.output.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     print(json.dumps(report, ensure_ascii=False), flush=True)
 
 

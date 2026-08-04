@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Freeze clean CNN/probe candidates without consulting either benchmark test."""
+
 from __future__ import annotations
 
 import hashlib
@@ -14,7 +15,7 @@ import pandas as pd
 import PIL
 import torch
 import torchvision
-
+import train_shared_hierarchical_multiclinic as multiclinic
 from dual_test_clean_common import BLACKLIST_PATH, OUTPUT_ROOT, ROOT
 from run_locked_candidate_blind import infer_checkpoint
 from select_dermlip_panderm_robust_ensemble import flat_to_hierarchy
@@ -26,8 +27,6 @@ from train_shared_hierarchical_convnext import (
     choose_threshold,
     set_seed,
 )
-import train_shared_hierarchical_multiclinic as multiclinic
-
 
 OUTPUT_DIR = OUTPUT_ROOT / "dual-test-clean-selection-v1"
 REPORT_PATH = OUTPUT_DIR / "selection.json"
@@ -46,7 +45,8 @@ RAW_KEYS = (
 MODELS = (
     {
         "name": "multisource_convnext",
-        "checkpoint": ROOT / "recovery-2026-07-30/shared-hierarchical-convnext-multisource-v1/best.pt",
+        "checkpoint": ROOT
+        / "recovery-2026-07-30/shared-hierarchical-convnext-multisource-v1/best.pt",
         "architecture": "convnext_tiny",
         "image_size": 224,
         "batch_size": 32,
@@ -96,9 +96,7 @@ def development_frame(ids: np.ndarray, references: np.ndarray) -> pd.DataFrame:
     bcn = frames["bcn100_development"].copy()
     bcn["component"] = COMPONENTS[1]
     frame = pd.concat((validation, bcn), ignore_index=True)
-    frame = frame.loc[
-        ~frame.image_id.astype(str).str.casefold().isin(excluded_ids())
-    ].copy()
+    frame = frame.loc[~frame.image_id.astype(str).str.casefold().isin(excluded_ids())].copy()
     indexed = frame.set_index(frame.image_id.astype(str), drop=False)
     missing = [image_id for image_id in ids.astype(str) if image_id not in indexed.index]
     if missing:
@@ -171,12 +169,14 @@ def weight_grid(size: int, units: int = 10):
     if size == 1:
         yield (1.0,)
         return
+
     def rec(prefix: tuple[int, ...], remaining: int, slots: int):
         if slots == 1:
             yield prefix + (remaining,)
             return
         for value in range(remaining + 1):
             yield from rec(prefix + (value,), remaining - value, slots - 1)
+
     for values in rec((), units, size):
         yield tuple(value / units for value in values)
 
@@ -197,34 +197,40 @@ def main() -> None:
         cache = np.load(CACHE_PATH, allow_pickle=False)
         if not np.array_equal(cache["image_id"].astype(str), ids):
             raise RuntimeError("CNN cache image order mismatch")
-        cnn_raw = [
-            {key: cache[f"{model['name']}__{key}"] for key in RAW_KEYS}
-            for model in MODELS
-        ]
+        cnn_raw = [{key: cache[f"{model['name']}__{key}"] for key in RAW_KEYS} for model in MODELS]
     else:
         cnn_raw = []
         for model in MODELS:
             if not model["checkpoint"].is_file():
                 raise FileNotFoundError(model["checkpoint"])
             output = infer_checkpoint(
-                model["checkpoint"], model["architecture"], frame, device,
-                image_size=model["image_size"], batch_size=model["batch_size"],
+                model["checkpoint"],
+                model["architecture"],
+                frame,
+                device,
+                image_size=model["image_size"],
+                batch_size=model["batch_size"],
                 use_tta=model["tta"],
             )
             cnn_raw.append({key: output[key].astype(np.float32) for key in RAW_KEYS})
         np.savez_compressed(
             CACHE_PATH,
-            image_id=ids.astype("U"), references=references, component=components.astype("U"),
+            image_id=ids.astype("U"),
+            references=references,
+            component=components.astype("U"),
             **{
                 f"{model['name']}__{key}": raw[key]
-                for model, raw in zip(MODELS, cnn_raw, strict=True) for key in RAW_KEYS
+                for model, raw in zip(MODELS, cnn_raw, strict=True)
+                for key in RAW_KEYS
             },
         )
 
     robust_candidates = []
     for weights in weight_grid(len(MODELS)):
         record = candidate_record(blend(cnn_raw, weights), references, components)
-        record["weights"] = {model["name"]: weight for model, weight in zip(MODELS, weights, strict=True)}
+        record["weights"] = {
+            model["name"]: weight for model, weight in zip(MODELS, weights, strict=True)
+        }
         robust_candidates.append(record)
     robust_selected = max(robust_candidates, key=selection_key)
     robust_weights = tuple(robust_selected["weights"][model["name"]] for model in MODELS)
@@ -238,7 +244,9 @@ def main() -> None:
         model["name"]: candidate_record(raw, references, components)
         for model, raw in zip(MODELS, cnn_raw, strict=True)
     }
-    individual.update({name: candidate_record(raw, references, components) for name, raw in probe_raw.items()})
+    individual.update(
+        {name: candidate_record(raw, references, components) for name, raw in probe_raw.items()}
+    )
     individual["robust_cnn"] = robust_selected
 
     top_parts = [robust_raw, probe_raw["panderm"], probe_raw["vitb16"]]
@@ -262,7 +270,10 @@ def main() -> None:
         "search": {
             "weights": "simplex step 0.1",
             "threshold": "maximize macro-F1 subject to malignant sensitivity >= 85%",
-            "selection_key": "worst-component balanced accuracy, then worst-component accuracy, then combined metrics",
+            "selection_key": (
+                "worst-component balanced accuracy, then worst-component "
+                "accuracy, then combined metrics"
+            ),
         },
         "artifacts": {
             "blacklist_sha256": sha256(BLACKLIST_PATH),
@@ -274,7 +285,9 @@ def main() -> None:
             "public foundation-pretraining overlap cannot be excluded",
         ],
     }
-    REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    REPORT_PATH.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
     artifacts = {
         str(path.relative_to(ROOT)): sha256(path)
@@ -298,16 +311,20 @@ def main() -> None:
         "robust": {
             "threshold": robust_selected["threshold"],
             "models": [
-                {**{k: v for k, v in model.items() if k != "checkpoint"},
-                 "checkpoint": str(model["checkpoint"].relative_to(ROOT)),
-                 "weight": robust_selected["weights"][model["name"]]}
+                {
+                    **{k: v for k, v in model.items() if k != "checkpoint"},
+                    "checkpoint": str(model["checkpoint"].relative_to(ROOT)),
+                    "weight": robust_selected["weights"][model["name"]],
+                }
                 for model in MODELS
             ],
         },
         "probes": [
-            {**{k: v for k, v in probe.items() if k != "head_checkpoint"},
-             "head_checkpoint": str(probe["head_checkpoint"].relative_to(ROOT)),
-             "weight": combined_selected["weights"][probe["name"]]}
+            {
+                **{k: v for k, v in probe.items() if k != "head_checkpoint"},
+                "head_checkpoint": str(probe["head_checkpoint"].relative_to(ROOT)),
+                "weight": combined_selected["weights"][probe["name"]],
+            }
             for probe in PROBES
         ],
         "robust_weight": combined_selected["weights"]["robust_cnn"],
@@ -315,25 +332,34 @@ def main() -> None:
             "checkpoint": str((HEAD_DIR / "fused_mlp.pt").relative_to(ROOT)),
             "threshold": individual["fused"]["threshold"],
         },
-        "individual_thresholds": {
-            name: record["threshold"] for name, record in individual.items()
-        },
+        "individual_thresholds": {name: record["threshold"] for name, record in individual.items()},
         "runtime_versions": {
-            "python": platform.python_version(), "torch": torch.__version__,
-            "torchvision": torchvision.__version__, "numpy": np.__version__,
-            "pandas": pd.__version__, "pillow": PIL.__version__,
+            "python": platform.python_version(),
+            "torch": torch.__version__,
+            "torchvision": torchvision.__version__,
+            "numpy": np.__version__,
+            "pandas": pd.__version__,
+            "pillow": PIL.__version__,
             "safetensors": package_version("safetensors"),
         },
         "artifacts_sha256": artifacts,
         "guardrails": report["guardrails"],
     }
-    CANDIDATE_PATH.write_text(json.dumps(candidate, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({
-        "candidate": str(CANDIDATE_PATH),
-        "candidate_sha256": sha256(CANDIDATE_PATH),
-        "robust": robust_selected,
-        "combined": combined_selected,
-    }, ensure_ascii=False, indent=2))
+    CANDIDATE_PATH.write_text(
+        json.dumps(candidate, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(
+        json.dumps(
+            {
+                "candidate": str(CANDIDATE_PATH),
+                "candidate_sha256": sha256(CANDIDATE_PATH),
+                "robust": robust_selected,
+                "combined": combined_selected,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

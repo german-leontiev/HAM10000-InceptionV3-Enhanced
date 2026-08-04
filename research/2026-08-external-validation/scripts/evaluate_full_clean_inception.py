@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Evaluate one trained Inception variant on internal validation and both retrospective tests."""
+
 from __future__ import annotations
 
 import argparse
@@ -9,6 +10,18 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import torch
+from inception_domain_common import (
+    CLASS_TO_INDEX,
+    CLASSES,
+    MALIGNANT,
+    InferenceDataset,
+    build_model,
+    build_transform,
+    set_seed,
+    sha256,
+    split_outputs,
+)
 from sklearn.metrics import (
     accuracy_score,
     average_precision_score,
@@ -20,22 +33,7 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
-
-import torch
-from inception_domain_common import (
-    CLASSES,
-    CLASS_TO_INDEX,
-    InferenceDataset,
-    MALIGNANT,
-    build_model,
-    build_transform,
-    seed_worker,
-    set_seed,
-    sha256,
-    split_outputs,
-)
 from train_full_clean_inception import ThreadPrefetchLoader
-
 
 ROOT = Path(".")
 BENCHMARK = ROOT / "recovery-2026-07-31/dual-test-clean-benchmark-v1"
@@ -52,11 +50,18 @@ def test_frame(name: str) -> pd.DataFrame:
 
 
 def infer_probabilities(
-    model: torch.nn.Module, frame: pd.DataFrame, transform: object, device: torch.device,
-    batch_size: int, workers: int, temperature: float,
+    model: torch.nn.Module,
+    frame: pd.DataFrame,
+    transform: object,
+    device: torch.device,
+    batch_size: int,
+    workers: int,
+    temperature: float,
 ) -> np.ndarray:
     loader = ThreadPrefetchLoader(
-        InferenceDataset(frame, transform), batch_size, shuffle=False,
+        InferenceDataset(frame, transform),
+        batch_size,
+        shuffle=False,
         threads=max(1, workers),
     )
     parts: list[np.ndarray] = []
@@ -98,7 +103,9 @@ def binary_metrics(truth: np.ndarray, score: np.ndarray, threshold: float) -> di
 def multiclass_metrics(truth_names: np.ndarray, probabilities: np.ndarray) -> dict[str, object]:
     truth = np.asarray([CLASS_TO_INDEX[str(name)] for name in truth_names], dtype=np.int64)
     prediction = probabilities.argmax(axis=1)
-    recalls = recall_score(truth, prediction, labels=np.arange(len(CLASSES)), average=None, zero_division=0)
+    recalls = recall_score(
+        truth, prediction, labels=np.arange(len(CLASSES)), average=None, zero_division=0
+    )
     truth_malignant = np.isin(truth_names, list(MALIGNANT)).astype(np.int64)
     prediction_names = np.asarray([CLASSES[index] for index in prediction])
     prediction_malignant = np.isin(prediction_names, list(MALIGNANT)).astype(np.int64)
@@ -107,14 +114,38 @@ def multiclass_metrics(truth_names: np.ndarray, probabilities: np.ndarray) -> di
         "support": len(truth),
         "accuracy": float(accuracy_score(truth, prediction)),
         "balanced_accuracy": float(balanced_accuracy_score(truth, prediction)),
-        "macro_f1": float(f1_score(truth, prediction, labels=np.arange(len(CLASSES)), average="macro", zero_division=0)),
-        "weighted_f1": float(f1_score(truth, prediction, labels=np.arange(len(CLASSES)), average="weighted", zero_division=0)),
-        "macro_roc_auc_ovr": float(roc_auc_score(truth, probabilities, labels=np.arange(len(CLASSES)), average="macro", multi_class="ovr")),
+        "macro_f1": float(
+            f1_score(
+                truth, prediction, labels=np.arange(len(CLASSES)), average="macro", zero_division=0
+            )
+        ),
+        "weighted_f1": float(
+            f1_score(
+                truth,
+                prediction,
+                labels=np.arange(len(CLASSES)),
+                average="weighted",
+                zero_division=0,
+            )
+        ),
+        "macro_roc_auc_ovr": float(
+            roc_auc_score(
+                truth,
+                probabilities,
+                labels=np.arange(len(CLASSES)),
+                average="macro",
+                multi_class="ovr",
+            )
+        ),
         "malignant_sensitivity": float(tp / max(tp + fn, 1)),
         "benign_specificity": float(tn / max(tn + fp, 1)),
-        "malignant_f2": float(fbeta_score(truth_malignant, prediction_malignant, beta=2, zero_division=0)),
+        "malignant_f2": float(
+            fbeta_score(truth_malignant, prediction_malignant, beta=2, zero_division=0)
+        ),
         "per_class_recall": {name: float(recalls[index]) for index, name in enumerate(CLASSES)},
-        "confusion": confusion_matrix(truth, prediction, labels=np.arange(len(CLASSES))).astype(int).tolist(),
+        "confusion": confusion_matrix(truth, prediction, labels=np.arange(len(CLASSES)))
+        .astype(int)
+        .tolist(),
     }
 
 
@@ -123,7 +154,11 @@ def validation_metrics(frame: pd.DataFrame, probabilities: np.ndarray) -> dict[s
 
 
 def prediction_rows(
-    model_name: str, dataset: str, view: str, frame: pd.DataFrame, probabilities: np.ndarray,
+    model_name: str,
+    dataset: str,
+    view: str,
+    frame: pd.DataFrame,
+    probabilities: np.ndarray,
     melanoma_threshold: float,
 ) -> list[dict[str, object]]:
     rows = []
@@ -135,9 +170,16 @@ def prediction_rows(
             "inference_view": view,
             "image_id": str(row.image_id),
             "predicted_code": CLASSES[predicted_index],
-            "melanoma_binary_prediction": int(probabilities[index, CLASS_TO_INDEX["mel"]] >= melanoma_threshold),
+            "melanoma_binary_prediction": int(
+                probabilities[index, CLASS_TO_INDEX["mel"]] >= melanoma_threshold
+            ),
         }
-        item.update({f"probability_{name}": float(probabilities[index, class_index]) for class_index, name in enumerate(CLASSES)})
+        item.update(
+            {
+                f"probability_{name}": float(probabilities[index, class_index])
+                for class_index, name in enumerate(CLASSES)
+            }
+        )
         rows.append(item)
     return rows
 
@@ -175,7 +217,9 @@ def main() -> None:
     split = pd.read_csv(args.split)
     if args.resize_cache_manifest is not None:
         cache = pd.read_csv(args.resize_cache_manifest)
-        split = split.merge(cache[["image_id", "cache_file_path"]], on="image_id", validate="one_to_one")
+        split = split.merge(
+            cache[["image_id", "cache_file_path"]], on="image_id", validate="one_to_one"
+        )
         if not split.cache_file_path.map(lambda value: Path(str(value)).is_file()).all():
             raise FileNotFoundError("Resize cache has missing files")
         split["file_path"] = split.cache_file_path
@@ -187,7 +231,9 @@ def main() -> None:
     for dataset_name, frame in datasets.items():
         probabilities[dataset_name] = {}
         for view in VIEWS:
-            transform = build_transform(train=False, image_size=299, color_mode=view, target=color_reference)
+            transform = build_transform(
+                train=False, image_size=299, color_mode=view, target=color_reference
+            )
             probabilities[dataset_name][view] = infer_probabilities(
                 model, frame, transform, device, args.batch_size, args.workers, temperature
             )
@@ -225,8 +271,12 @@ def main() -> None:
             ),
             "test2": multiclass_metrics(test2_truth, test2_probabilities),
         }
-        rows.extend(prediction_rows(variant, "test1", view, test1, test1_probabilities, melanoma_threshold))
-        rows.extend(prediction_rows(variant, "test2", view, test2, test2_probabilities, melanoma_threshold))
+        rows.extend(
+            prediction_rows(variant, "test1", view, test1, test1_probabilities, melanoma_threshold)
+        )
+        rows.extend(
+            prediction_rows(variant, "test2", view, test2, test2_probabilities, melanoma_threshold)
+        )
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     predictions_path = args.output_dir / "predictions.csv"
@@ -239,7 +289,9 @@ def main() -> None:
         "training_report_sha256": sha256(training_report_path),
         "checkpoint_sha256": sha256(checkpoint_path),
         "split_sha256": sha256(args.split),
-        "resize_cache_manifest_sha256": sha256(args.resize_cache_manifest) if args.resize_cache_manifest else None,
+        "resize_cache_manifest_sha256": sha256(args.resize_cache_manifest)
+        if args.resize_cache_manifest
+        else None,
         "temperature_from_validation": temperature,
         "melanoma_threshold_from_validation": melanoma_threshold,
         "test_labels_used_for_model_view_or_threshold_selection": False,

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Content and perceptual hashes used by the ISIC leakage audit."""
+
 from __future__ import annotations
 
 import hashlib

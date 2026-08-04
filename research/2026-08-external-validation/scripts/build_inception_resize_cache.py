@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build a lossless 299x299 cache of the frozen clean split for repeated Inception runs."""
+
 from __future__ import annotations
 
 import argparse
@@ -32,16 +33,31 @@ def resize_one(item: tuple[str, str, str]) -> dict[str, object]:
         if target.is_file():
             with Image.open(target) as existing:
                 if existing.size == (299, 299) and existing.mode == "RGB":
-                    return {"image_id": image_id, "cache_file_path": str(target), "status": "existing", "size_bytes": target.stat().st_size}
+                    return {
+                        "image_id": image_id,
+                        "cache_file_path": str(target),
+                        "status": "existing",
+                        "size_bytes": target.stat().st_size,
+                    }
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_suffix(f".tmp-{os.getpid()}.png")
         with Image.open(source) as image:
             resized = image.convert("RGB").resize((299, 299), Image.Resampling.BILINEAR)
             resized.save(temporary, format="PNG", compress_level=1)
         temporary.replace(target)
-        return {"image_id": image_id, "cache_file_path": str(target), "status": "created", "size_bytes": target.stat().st_size}
+        return {
+            "image_id": image_id,
+            "cache_file_path": str(target),
+            "status": "created",
+            "size_bytes": target.stat().st_size,
+        }
     except Exception as exc:
-        return {"image_id": image_id, "cache_file_path": str(target), "status": "error", "error": f"{type(exc).__name__}: {exc}"}
+        return {
+            "image_id": image_id,
+            "cache_file_path": str(target),
+            "status": "error",
+            "error": f"{type(exc).__name__}: {exc}",
+        }
 
 
 def main() -> None:
@@ -68,7 +84,9 @@ def main() -> None:
         raise RuntimeError("Cache cardinality mismatch")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = args.output_dir / "cache_manifest.csv"
-    cache[["image_id", "cache_file_path", "size_bytes", "status"]].to_csv(manifest_path, index=False)
+    cache[["image_id", "cache_file_path", "size_bytes", "status"]].to_csv(
+        manifest_path, index=False
+    )
     report = {
         "schema_version": 1,
         "experiment": "lossless Inception 299x299 resize cache",
@@ -81,7 +99,9 @@ def main() -> None:
         "reused": int((cache.status == "existing").sum()),
         "total_size_bytes": int(cache.size_bytes.sum()),
         "format": "RGB PNG, 299x299, compress_level=1",
-        "pixel_semantics": "lossless cache of the original pipeline's first bilinear Resize((299,299)) operation",
+        "pixel_semantics": (
+            "lossless cache of the original pipeline's first bilinear Resize((299,299)) operation"
+        ),
         "manifest": str(manifest_path),
         "manifest_sha256": sha256(manifest_path),
     }

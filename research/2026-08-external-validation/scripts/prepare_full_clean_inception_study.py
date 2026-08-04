@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Freeze the split and protocol for the full-clean Inception domain-shift study."""
+
 from __future__ import annotations
 
 import argparse
@@ -12,10 +13,13 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
 
-
 ROOT = Path(".")
-DEFAULT_MANIFEST = ROOT / "recovery-2026-08-03/isic-seven-class-clean-training-pool-v2/manifest-clean.csv"
-DEFAULT_AUDIT = ROOT / "recovery-2026-08-03/isic-seven-class-clean-training-pool-audit-v2/audit.json"
+DEFAULT_MANIFEST = (
+    ROOT / "recovery-2026-08-03/isic-seven-class-clean-training-pool-v2/manifest-clean.csv"
+)
+DEFAULT_AUDIT = (
+    ROOT / "recovery-2026-08-03/isic-seven-class-clean-training-pool-audit-v2/audit.json"
+)
 BENCHMARK = ROOT / "recovery-2026-07-31/dual-test-clean-benchmark-v1"
 CLASSES = ("akiec", "bcc", "bkl", "df", "mel", "nv", "vasc")
 
@@ -35,7 +39,12 @@ def class_counts(frame: pd.DataFrame) -> dict[str, int]:
 
 def split_score(frame: pd.DataFrame, val_index: np.ndarray) -> float:
     overall = frame.dx.value_counts(normalize=True).reindex(CLASSES, fill_value=0).to_numpy()
-    validation = frame.iloc[val_index].dx.value_counts(normalize=True).reindex(CLASSES, fill_value=0).to_numpy()
+    validation = (
+        frame.iloc[val_index]
+        .dx.value_counts(normalize=True)
+        .reindex(CLASSES, fill_value=0)
+        .to_numpy()
+    )
     return float(np.abs(overall - validation).sum())
 
 
@@ -59,7 +68,9 @@ def main() -> None:
         raise RuntimeError("Duplicate image_id in clean manifest")
     missing_files = [path for path in frame.file_path.astype(str) if not Path(path).is_file()]
     if missing_files:
-        raise FileNotFoundError(f"Missing {len(missing_files)} image files; first={missing_files[0]}")
+        raise FileNotFoundError(
+            f"Missing {len(missing_files)} image files; first={missing_files[0]}"
+        )
 
     clean_audit = json.loads(args.clean_audit.read_text(encoding="utf-8"))
     # Schema has changed a few times; recursively require every recorded count to be zero.
@@ -125,7 +136,10 @@ def main() -> None:
         ),
         "class_names": list(CLASSES),
         "seed": args.seed,
-        "split_method": "StratifiedGroupKFold by lesion_id; one of ten folds chosen only for closest class proportions",
+        "split_method": (
+            "StratifiedGroupKFold by lesion_id; one of ten folds chosen "
+            "only for closest class proportions"
+        ),
         "selected_validation_fold": chosen_fold,
         "train_images": len(train),
         "validation_images": len(validation),
@@ -146,11 +160,16 @@ def main() -> None:
         "model_variants": [
             {
                 "id": "baseline_exact",
-                "description": "Original baseline InceptionV3, reproduced architecture/loss/augmentation",
+                "description": (
+                    "Original baseline InceptionV3, reproduced architecture/loss/augmentation"
+                ),
             },
             {
                 "id": "improved_bug_compatible",
-                "description": "Original CBAM+FiLM+DropBlock+focal+MixUp/CutMix including its 1000-class AuxLogits bug",
+                "description": (
+                    "Original CBAM+FiLM+DropBlock+focal+MixUp/CutMix "
+                    "including its 1000-class AuxLogits bug"
+                ),
             },
             {
                 "id": "improved_fixed",
@@ -158,19 +177,39 @@ def main() -> None:
             },
             {
                 "id": "improved_color_robust",
-                "description": "Corrected improved pipeline plus temperature/gamma/white-balance robustness training",
+                "description": (
+                    "Corrected improved pipeline plus "
+                    "temperature/gamma/white-balance robustness training"
+                ),
             },
         ],
-        "fixed_inference_views": ["raw", "gray_world", "shades_of_gray", "reinhard_lab", "four_view_mean"],
+        "fixed_inference_views": [
+            "raw",
+            "gray_world",
+            "shades_of_gray",
+            "reinhard_lab",
+            "four_view_mean",
+        ],
         "selection_rules": {
-            "checkpoint": "maximum validation macro-F1; ties by validation balanced accuracy then earlier epoch",
-            "test1_melanoma_threshold": "maximum validation melanoma-vs-rest balanced accuracy; ties nearest 0.5",
+            "checkpoint": (
+                "maximum validation macro-F1; ties by validation "
+                "balanced accuracy then earlier epoch"
+            ),
+            "test1_melanoma_threshold": (
+                "maximum validation melanoma-vs-rest balanced accuracy; ties nearest 0.5"
+            ),
             "test2_multiclass": "argmax of validation-temperature-scaled probabilities",
             "test_labels_for_training_selection_or_thresholding": False,
         },
         "primary_metrics": {
             "test1": ["balanced_accuracy", "sensitivity", "specificity", "f2", "roc_auc"],
-            "test2": ["balanced_accuracy", "macro_f1", "malignant_sensitivity", "malignant_f2", "accuracy"],
+            "test2": [
+                "balanced_accuracy",
+                "macro_f1",
+                "malignant_sensitivity",
+                "malignant_f2",
+                "accuracy",
+            ],
         },
         "validity": {
             "test1_role": "retrospective public exposed benchmark",
@@ -181,11 +220,20 @@ def main() -> None:
     protocol_path = args.output_dir / "precommit.json"
     if protocol_path.exists():
         existing = json.loads(protocol_path.read_text(encoding="utf-8"))
-        stable_keys = ["seed", "selected_validation_fold", "train_images", "validation_images", "inputs", "model_variants"]
+        stable_keys = [
+            "seed",
+            "selected_validation_fold",
+            "train_images",
+            "validation_images",
+            "inputs",
+            "model_variants",
+        ]
         if any(existing.get(key) != protocol.get(key) for key in stable_keys):
             raise RuntimeError(f"Refusing to overwrite a different precommit: {protocol_path}")
     else:
-        protocol_path.write_text(json.dumps(protocol, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        protocol_path.write_text(
+            json.dumps(protocol, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
 
     report = {
         "experiment": protocol["experiment"],

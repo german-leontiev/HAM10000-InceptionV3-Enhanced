@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Prepare two label-separated benchmark sets and audit historical overlap."""
+
 from __future__ import annotations
 
 import csv
@@ -7,14 +8,11 @@ import hashlib
 import io
 import json
 import re
-import shutil
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
-
-from PIL import Image
 
 from dual_test_clean_common import (
     BENCHMARK_ROOT,
@@ -25,7 +23,7 @@ from dual_test_clean_common import (
     TEST2_ARCHIVE,
     TEST2_REFERENCE_DOCX,
 )
-
+from PIL import Image
 
 EXPECTED_HASHES = {
     TEST1_ARCHIVE: "19a5afba94c72c7be67ba8b77d77b2aed0191a1821faf2379cc30b50e5abac19",
@@ -34,12 +32,13 @@ EXPECTED_HASHES = {
     PHYSICIAN_RESULTS_DOCX: "5ad6ecbf369c59b72c778fa5a9a2755a3736431fb7df07948f18d2cd6be2d44e",
 }
 TRAINING_MANIFESTS = (
+    ROOT / "recovery-2026-07-30/shared-hierarchical-convnext-multisource-v1/multisource_split.csv",
+    ROOT / "recovery-2026-07-30/shared-hierarchical-convnext-multiclinic-v1/multiclinic_split.csv",
     ROOT
-    / "recovery-2026-07-30/shared-hierarchical-convnext-multisource-v1/multisource_split.csv",
-    ROOT
-    / "recovery-2026-07-30/shared-hierarchical-convnext-multiclinic-v1/multiclinic_split.csv",
-    ROOT
-    / "recovery-2026-07-30/shared-hierarchical-efficientnet_v2_s-multiclinic-v1/multiclinic_split.csv",
+    / (
+        "recovery-2026-07-30/"
+        "shared-hierarchical-efficientnet_v2_s-multiclinic-v1/multiclinic_split.csv"
+    ),
     ROOT / "recovery-2026-07-31/dermlip-panderm-linear-multiclinic-v1/manifest.csv",
     ROOT / "recovery-2026-07-31/dermlip-vitb16-linear-multiclinic-v1/manifest.csv",
     ROOT / "recovery-2026-07-31/dermlip-fused-head-multiclinic-v1/manifest.csv",
@@ -77,9 +76,7 @@ def dhash64(payload: bytes) -> str:
     value = 0
     for row in range(8):
         for column in range(8):
-            value = (value << 1) | int(
-                pixels[row * 9 + column] > pixels[row * 9 + column + 1]
-            )
+            value = (value << 1) | int(pixels[row * 9 + column] > pixels[row * 9 + column + 1])
     return f"{value:016x}"
 
 
@@ -120,9 +117,7 @@ def docx_tables(path: Path) -> list[list[list[str]]]:
             cells = []
             for cell in table_row.findall("./w:tc", W_NS):
                 cells.append(
-                    "".join(
-                        node.text or "" for node in cell.findall(".//w:t", W_NS)
-                    ).strip()
+                    "".join(node.text or "" for node in cell.findall(".//w:t", W_NS)).strip()
                 )
             rows.append(cells)
         tables.append(rows)
@@ -145,9 +140,7 @@ def xlsx_rows(payload: bytes) -> list[list[object | None]]:
         if "xl/sharedStrings.xml" in archive.namelist():
             root = ET.fromstring(archive.read("xl/sharedStrings.xml"))
             for item in root.findall("x:si", X_NS):
-                shared.append(
-                    "".join(node.text or "" for node in item.findall(".//x:t", X_NS))
-                )
+                shared.append("".join(node.text or "" for node in item.findall(".//x:t", X_NS)))
         sheet = ET.fromstring(archive.read("xl/worksheets/sheet1.xml"))
     result: list[list[object | None]] = []
     for xml_row in sheet.findall(".//x:sheetData/x:row", X_NS):
@@ -200,9 +193,7 @@ def prepare_test1() -> tuple[list[dict[str, object]], list[dict[str, object]]]:
         )
         ground_truth = {
             row[0]: int(float(row[1]))
-            for row in csv.reader(
-                io.StringIO(archive.read(ground_truth_name).decode("utf-8-sig"))
-            )
+            for row in csv.reader(io.StringIO(archive.read(ground_truth_name).decode("utf-8-sig")))
             if row
         }
         workbook_payloads = {
@@ -263,9 +254,7 @@ def prepare_test1() -> tuple[list[dict[str, object]], list[dict[str, object]]]:
             if physician == "преподаватель":
                 embedded = str(row[10]).split(",", 1)
                 if embedded[0] != image_id or int(float(embedded[1])) != ground_truth[image_id]:
-                    raise RuntimeError(
-                        f"Teacher table identity mismatch at position {position}"
-                    )
+                    raise RuntimeError(f"Teacher table identity mismatch at position {position}")
             three_score = float(row[1]) + float(row[2]) + float(row[3])
             abcd_score = (
                 1.3 * float(row[5])
@@ -338,9 +327,7 @@ def prepare_test2() -> list[dict[str, object]]:
                 "reference_label": row[2].strip(),
             }
         )
-    if len(references) != 100 or [row["position"] for row in references] != list(
-        range(1, 101)
-    ):
+    if len(references) != 100 or [row["position"] for row in references] != list(range(1, 101)):
         raise RuntimeError("Test 2 reference must contain ordered positions 1..100")
 
     with ZipFile(TEST2_ARCHIVE) as archive:
@@ -483,13 +470,18 @@ def main() -> None:
         "prepared_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "test_roles": {
             "test1": "retrospective public ISIC 2016 binary melanoma benchmark",
-            "test2": "retrospective departmental seven-class benchmark used previously in development",
+            "test2": (
+                "retrospective departmental seven-class benchmark used previously in development"
+            ),
         },
         "input_hashes": {str(path): digest for path, digest in EXPECTED_HASHES.items()},
         "test_counts": {"test1": 100, "test2": 100},
         "blacklist_policy": [
             "exclude all 200 image identities and exact SHA-256 matches from supervised train",
-            "exclude both tests from validation, checkpoint selection, threshold selection and ensemble-weight selection in the clean rerun",
+            (
+                "exclude both tests from validation, checkpoint selection, "
+                "threshold selection and ensemble-weight selection in the clean rerun"
+            ),
             "foundation-pretraining membership is unknown and is reported separately",
         ],
         "historical_overlap_summary": {

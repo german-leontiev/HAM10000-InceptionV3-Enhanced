@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build a resumable SQLite hash index for a local ISIC image archive."""
+
 from __future__ import annotations
 
 import argparse
@@ -12,7 +13,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from isic_image_hashes import image_hashes, sha256_file
-
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 
@@ -47,14 +47,10 @@ def initialize(database: Path) -> sqlite3.Connection:
         )
         """
     )
-    columns = {
-        row[1] for row in connection.execute("PRAGMA table_info(image_hashes)")
-    }
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(image_hashes)")}
     if "hash_profile" not in columns:
         connection.execute("ALTER TABLE image_hashes ADD COLUMN hash_profile TEXT")
-    connection.execute(
-        "CREATE INDEX IF NOT EXISTS image_hashes_isic_id ON image_hashes(isic_id)"
-    )
+    connection.execute("CREATE INDEX IF NOT EXISTS image_hashes_isic_id ON image_hashes(isic_id)")
     connection.execute(
         "CREATE INDEX IF NOT EXISTS image_hashes_file_sha256 ON image_hashes(file_sha256)"
     )
@@ -62,15 +58,14 @@ def initialize(database: Path) -> sqlite3.Connection:
         "CREATE INDEX IF NOT EXISTS image_hashes_pixel_sha256 ON image_hashes(pixel_sha256)"
     )
     connection.execute(
-        "CREATE INDEX IF NOT EXISTS image_hashes_normalized_sha256 ON image_hashes(normalized_sha256)"
+        "CREATE INDEX IF NOT EXISTS image_hashes_normalized_sha256 "
+        "ON image_hashes(normalized_sha256)"
     )
     connection.commit()
     return connection
 
 
-def hash_one(
-    root_text: str, relative_path: str, max_decode_dimension: int
-) -> dict[str, object]:
+def hash_one(root_text: str, relative_path: str, max_decode_dimension: int) -> dict[str, object]:
     path = Path(root_text) / relative_path if root_text else Path(relative_path)
     base = {
         "relative_path": relative_path,
@@ -273,9 +268,7 @@ def main() -> None:
         "manifest": str(args.manifest.resolve()) if args.manifest else None,
         "database": str(args.database.resolve()),
         "discovered": len(discovered),
-        "indexed_total": connection.execute(
-            "SELECT COUNT(*) FROM image_hashes"
-        ).fetchone()[0],
+        "indexed_total": connection.execute("SELECT COUNT(*) FROM image_hashes").fetchone()[0],
         "failures_total": connection.execute(
             "SELECT COUNT(*) FROM image_hashes WHERE error IS NOT NULL"
         ).fetchone()[0],

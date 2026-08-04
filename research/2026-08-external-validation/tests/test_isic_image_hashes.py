@@ -5,9 +5,8 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
-
 from isic_image_hashes import hamming64, image_hashes
+from PIL import Image
 from sync_isic_s3_delta import parse_page
 
 
@@ -48,16 +47,12 @@ class IsicImageHashesTest(unittest.TestCase):
             original = root / "original.png"
             encoded = root / "encoded.jpg"
             Image.fromarray(array, "RGB").save(original)
-            Image.fromarray(array, "RGB").resize((480, 360)).save(
-                encoded, quality=88
-            )
+            Image.fromarray(array, "RGB").resize((480, 360)).save(encoded, quality=88)
 
             original_hashes = image_hashes(original)
             encoded_hashes = image_hashes(encoded)
 
-            self.assertNotEqual(
-                original_hashes["file_sha256"], encoded_hashes["file_sha256"]
-            )
+            self.assertNotEqual(original_hashes["file_sha256"], encoded_hashes["file_sha256"])
             self.assertLessEqual(
                 hamming64(
                     str(original_hashes["phash64"]),
@@ -74,9 +69,7 @@ class IsicImageHashesTest(unittest.TestCase):
             )
             fast_hashes = image_hashes(encoded, max_decode_dimension=128)
             self.assertEqual(fast_hashes["file_sha256"], encoded_hashes["file_sha256"])
-            self.assertEqual(
-                fast_hashes["hash_profile"], "fast-decode-128-normalized-v2"
-            )
+            self.assertEqual(fast_hashes["hash_profile"], "fast-decode-128-normalized-v2")
             self.assertIsNone(fast_hashes["pixel_sha256"])
             self.assertLessEqual(
                 hamming64(

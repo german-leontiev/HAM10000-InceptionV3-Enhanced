@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Compile one canonical source table for models, preprocessing views and physicians."""
+
 from __future__ import annotations
 
 import argparse
@@ -10,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from inception_domain_common import CLASSES, sha256
 from sklearn.metrics import (
     accuracy_score,
     average_precision_score,
@@ -22,13 +24,12 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from inception_domain_common import CLASSES, sha256
-
-
 ROOT = Path(".")
 BENCHMARK = ROOT / "recovery-2026-07-31/dual-test-clean-benchmark-v1"
 CLEAN_FOUNDATION_METRICS = ROOT / "recovery-2026-07-31/dual-test-clean-scoring-v1/metrics.json"
-POST_UNBLINDING_METRICS = ROOT / "recovery-2026-07-31/dual-test-feature-ensemble-official-scoring-v3/metrics.json"
+POST_UNBLINDING_METRICS = (
+    ROOT / "recovery-2026-07-31/dual-test-feature-ensemble-official-scoring-v3/metrics.json"
+)
 TEST2_GROUP_TO_RECALL = {
     "Ординаторы — раунд 1 (без анамнеза)": "Орд. Р1",
     "Ординаторы — раунд 2 (с анамнезом)": "Орд. Р2",
@@ -37,20 +38,42 @@ TEST2_GROUP_TO_RECALL = {
     "С опытом — раунд 1 (без анамнеза)": "С оп. Р1",
     "С опытом — раунд 2 (с анамнезом)": "С оп. Р2",
 }
-LABEL_MAP = {"Невус": "nv", "Меланома": "mel", "БКК": "bcc", "СК": "bkl", "ДФ": "df", "АК": "akiec", "СП": "vasc"}
+LABEL_MAP = {
+    "Невус": "nv",
+    "Меланома": "mel",
+    "БКК": "bcc",
+    "СК": "bkl",
+    "ДФ": "df",
+    "АК": "akiec",
+    "СП": "vasc",
+}
 
 
 def blank_row() -> dict[str, object]:
     columns = [
-        "accuracy", "balanced_accuracy", "macro_f1", "weighted_f1", "sensitivity",
-        "specificity", "precision", "f1", "f2", "roc_auc", "average_precision",
-        "macro_roc_auc_ovr", "malignant_sensitivity", "benign_specificity", "malignant_f2",
+        "accuracy",
+        "balanced_accuracy",
+        "macro_f1",
+        "weighted_f1",
+        "sensitivity",
+        "specificity",
+        "precision",
+        "f1",
+        "f2",
+        "roc_auc",
+        "average_precision",
+        "macro_roc_auc_ovr",
+        "malignant_sensitivity",
+        "benign_specificity",
+        "malignant_f2",
         *[f"recall_{name}" for name in CLASSES],
     ]
     return {column: np.nan for column in columns}
 
 
-def model_rows(metrics_paths: list[Path], train_images: int, validation_images: int) -> list[dict[str, object]]:
+def model_rows(
+    metrics_paths: list[Path], train_images: int, validation_images: int
+) -> list[dict[str, object]]:
     rows = []
     for path in metrics_paths:
         report = json.loads(path.read_text(encoding="utf-8"))
@@ -67,7 +90,9 @@ def model_rows(metrics_paths: list[Path], train_images: int, validation_images: 
                     "system_id": f"{model}__{view}",
                     "base_model": model,
                     "inference_view": view,
-                    "selection_status": "selected_on_internal_validation" if view == recommended else "precommitted_diagnostic_view",
+                    "selection_status": "selected_on_internal_validation"
+                    if view == recommended
+                    else "precommitted_diagnostic_view",
                     "support": int(metrics["support"]),
                     "train_images": train_images,
                     "validation_images": validation_images,
@@ -89,7 +114,11 @@ def f2_from_confusion(tn: int, fp: int, fn: int, tp: int) -> float:
 
 
 def prior_ai_rows(
-    path: Path, model_key: str, system_id: str, selection_status: str, validity_role: str,
+    path: Path,
+    model_key: str,
+    system_id: str,
+    selection_status: str,
+    validity_role: str,
 ) -> list[dict[str, object]]:
     report = json.loads(path.read_text(encoding="utf-8"))
     rows: list[dict[str, object]] = []
@@ -117,7 +146,10 @@ def prior_ai_rows(
         if test_name == "test1":
             confusion = metrics["confusion"]
             row["f2"] = f2_from_confusion(
-                int(confusion["tn"]), int(confusion["fp"]), int(confusion["fn"]), int(confusion["tp"])
+                int(confusion["tn"]),
+                int(confusion["fp"]),
+                int(confusion["fn"]),
+                int(confusion["tp"]),
             )
         else:
             for class_name, value in metrics.get("per_class_recall", {}).items():
@@ -236,7 +268,9 @@ def main() -> None:
     parser.add_argument("--include-prior-best", action="store_true")
     args = parser.parse_args()
     precommit = json.loads(args.precommit.read_text(encoding="utf-8"))
-    rows = model_rows(args.metrics, int(precommit["train_images"]), int(precommit["validation_images"]))
+    rows = model_rows(
+        args.metrics, int(precommit["train_images"]), int(precommit["validation_images"])
+    )
     if args.include_prior_best:
         rows.extend(
             prior_ai_rows(
@@ -260,16 +294,26 @@ def main() -> None:
     rows.extend(test2_physician_rows())
     table = pd.DataFrame(rows)
     experienced_r1 = float(
-        table.loc[(table.test == "test2") & (table.system_id == "С опытом — раунд 1 (без анамнеза)"), "accuracy"].iloc[0]
+        table.loc[
+            (table.test == "test2") & (table.system_id == "С опытом — раунд 1 (без анамнеза)"),
+            "accuracy",
+        ].iloc[0]
     )
     experienced_r2 = float(
-        table.loc[(table.test == "test2") & (table.system_id == "С опытом — раунд 2 (с анамнезом)"), "accuracy"].iloc[0]
+        table.loc[
+            (table.test == "test2") & (table.system_id == "С опытом — раунд 2 (с анамнезом)"),
+            "accuracy",
+        ].iloc[0]
     )
     table["accuracy_delta_vs_experienced_r1"] = np.where(
-        (table.test == "test2") & (table.system_type == "AI"), table.accuracy - experienced_r1, np.nan
+        (table.test == "test2") & (table.system_type == "AI"),
+        table.accuracy - experienced_r1,
+        np.nan,
     )
     table["accuracy_delta_vs_experienced_r2"] = np.where(
-        (table.test == "test2") & (table.system_type == "AI"), table.accuracy - experienced_r2, np.nan
+        (table.test == "test2") & (table.system_type == "AI"),
+        table.accuracy - experienced_r2,
+        np.nan,
     )
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -284,9 +328,17 @@ def main() -> None:
     lines = [
         "# Полный clean InceptionV3: единая исходная таблица",
         "",
-        "Ниже показаны только представления, выбранные по внутренней validation. Полный CSV содержит все заранее зафиксированные виды предобработки и человеческие строки.",
+        (
+            "Ниже показаны только представления, выбранные по внутренней проверке. "
+            "Полный CSV содержит все заранее зафиксированные виды предобработки "
+            "и результаты врачей."
+        ),
         "",
-        "| Модель | Тест | Вид | Accuracy | Balanced | Macro-F1 / F1 | Sens. malignant/mel | Spec. | F2 | ROC-AUC |",
+        (
+            "| Модель | Тест | Вид | Доля правильных ответов | "
+            "Средняя чувствительность | F1 | Чувствительность | "
+            "Специфичность | F2 | ROC-AUC |"
+        ),
         "|---|---|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in selected.itertuples(index=False):
@@ -296,11 +348,13 @@ def main() -> None:
         f2_value = row.malignant_f2 if row.test == "test2" else row.f2
         lines.append(
             f"| {row.base_model} | {row.test} | {row.inference_view} | {fmt(row.accuracy)} | "
-            f"{fmt(row.balanced_accuracy)} | {fmt(f1_value)} | {fmt(sensitivity)} | {fmt(specificity)} | "
-            f"{fmt(f2_value)} | {fmt(row.roc_auc if row.test == 'test1' else row.macro_roc_auc_ovr)} |"
+            f"{fmt(row.balanced_accuracy)} | {fmt(f1_value)} | {fmt(sensitivity)} | "
+            f"{fmt(specificity)} | {fmt(f2_value)} | "
+            f"{fmt(row.roc_auc if row.test == 'test1' else row.macro_roc_auc_ovr)} |"
         )
     post_unblinding = table.loc[
-        (table.system_type == "AI") & (table.selection_status == "selected_on_test2_labels_post_unblinding")
+        (table.system_type == "AI")
+        & (table.selection_status == "selected_on_test2_labels_post_unblinding")
     ]
     lines.extend(
         [
@@ -316,7 +370,8 @@ def main() -> None:
         sensitivity = row.malignant_sensitivity if row.test == "test2" else row.sensitivity
         f2_value = row.malignant_f2 if row.test == "test2" else row.f2
         lines.append(
-            f"| {row.base_model} | {row.test} | {fmt(row.accuracy)} | {fmt(row.balanced_accuracy)} | "
+            f"| {row.base_model} | {row.test} | {fmt(row.accuracy)} | "
+            f"{fmt(row.balanced_accuracy)} | "
             f"{fmt(f1_value)} | {fmt(sensitivity)} | {fmt(f2_value)} |"
         )
     lines.extend(
@@ -339,7 +394,11 @@ def main() -> None:
     lines.extend(
         [
             "",
-            "Test 1 и Test 2 ретроспективно раскрыты. Таблица корректно сравнивает текущие результаты, но не является новым независимым доказательством превосходства.",
+            (
+                "Тест 1 и Тест 2 ретроспективно раскрыты. Таблица корректно "
+                "сравнивает текущие результаты, но не является новым независимым "
+                "доказательством превосходства."
+            ),
         ]
     )
     (args.output_dir / "REPORT.md").write_text("\n".join(lines) + "\n", encoding="utf-8")

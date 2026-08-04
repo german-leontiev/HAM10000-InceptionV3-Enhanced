@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Label-free inference for the frozen robust/PanDerm/DermLIP candidate."""
+
 from __future__ import annotations
 
 import argparse
@@ -8,6 +9,7 @@ import json
 import platform
 from contextlib import nullcontext
 from datetime import datetime, timezone
+from importlib.metadata import version as package_version
 from pathlib import Path
 
 import numpy as np
@@ -17,16 +19,14 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import torchvision
-from importlib.metadata import version as package_version
+import train_dermlip_panderm_linear_multiclinic as panderm
+import train_dermlip_vitb16_linear_multiclinic as vitb
 from PIL import Image
+from run_locked_candidate_blind import infer_checkpoint, prepare_frame, sha256
+from select_dermlip_panderm_robust_ensemble import flat_to_hierarchy
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
 from torchvision.transforms import InterpolationMode
-
-import train_dermlip_panderm_linear_multiclinic as panderm
-import train_dermlip_vitb16_linear_multiclinic as vitb
-from run_locked_candidate_blind import infer_checkpoint, prepare_frame, sha256
-from select_dermlip_panderm_robust_ensemble import flat_to_hierarchy
 from train_shared_hierarchical_convnext import (
     BENIGN_CLASSES,
     CLASS_NAMES,
@@ -35,7 +35,6 @@ from train_shared_hierarchical_convnext import (
     predictions_at,
     set_seed,
 )
-
 
 ROOT = Path(".")
 DEFAULT_CANDIDATE = (
@@ -173,9 +172,9 @@ def infer_probe(
     with torch.inference_mode(), autocast:
         for views, row_indices in loader:
             batch_size, view_count, channels, height, width = views.shape
-            pixels = views.reshape(
-                batch_size * view_count, channels, height, width
-            ).to(device=device, dtype=model_dtype, non_blocking=True)
+            pixels = views.reshape(batch_size * view_count, channels, height, width).to(
+                device=device, dtype=model_dtype, non_blocking=True
+            )
             view_features = module.forward_visual(visual, pixels)
             view_features = F.normalize(view_features.float(), dim=1)
             features = view_features.reshape(batch_size, view_count, -1).mean(dim=1)
@@ -226,9 +225,7 @@ def blend_candidate(
     candidate: dict[str, object], frame: pd.DataFrame, device: torch.device
 ) -> dict[str, np.ndarray]:
     robust = infer_robust(candidate["robust"], frame, device)
-    weighted = {
-        key: float(candidate["robust"]["weight"]) * robust[key] for key in RAW_KEYS
-    }
+    weighted = {key: float(candidate["robust"]["weight"]) * robust[key] for key in RAW_KEYS}
     for probe in candidate["probes"]:
         output = infer_probe(probe, frame, device)
         for key in RAW_KEYS:
@@ -306,13 +303,11 @@ def main() -> None:
     )
     for index, name in enumerate(MALIGNANT_CLASSES):
         predictions[f"probability_{name}"] = (
-            raw["binary_probabilities"][:, 1]
-            * raw["malignant_branch_probabilities"][:, index]
+            raw["binary_probabilities"][:, 1] * raw["malignant_branch_probabilities"][:, index]
         )
     for index, name in enumerate(BENIGN_CLASSES):
         predictions[f"probability_{name}"] = (
-            raw["binary_probabilities"][:, 0]
-            * raw["benign_branch_probabilities"][:, index]
+            raw["binary_probabilities"][:, 0] * raw["benign_branch_probabilities"][:, index]
         )
 
     args.output_dir.mkdir(parents=True)

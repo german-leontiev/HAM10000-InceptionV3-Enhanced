@@ -4,6 +4,7 @@
 Raw images are never deleted.  This script materialises the safe boundary as a
 manifest plus an auditable exclusion table.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -13,7 +14,6 @@ import sqlite3
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
-
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
 DIAGNOSIS_3_MAP = {
@@ -166,15 +166,11 @@ def main() -> None:
             continue
         image_path = images.get(image_id)
         if image_path is None:
-            exclusions.append(
-                {"image_id": image_id, "reason": "missing_local_file", "detail": ""}
-            )
+            exclusions.append({"image_id": image_id, "reason": "missing_local_file", "detail": ""})
             continue
         hash_record = hashes.get(image_id)
         if hash_record is None or hash_record[3] is not None or not any(hash_record[:3]):
-            exclusions.append(
-                {"image_id": image_id, "reason": "hash_unavailable", "detail": ""}
-            )
+            exclusions.append({"image_id": image_id, "reason": "hash_unavailable", "detail": ""})
             continue
         lesion_id = row.get("lesion_id", "") or image_id
         reason = ""
@@ -214,7 +210,9 @@ def main() -> None:
         duplicate_of = ""
         duplicate_kind = ""
         for kind, digest in zip(
-            ("file_sha256", "pixel_sha256", "normalized_sha256"), digest_set
+            ("file_sha256", "pixel_sha256", "normalized_sha256"),
+            digest_set,
+            strict=False,
         ):
             if not digest:
                 continue
@@ -234,15 +232,23 @@ def main() -> None:
             continue
         manifest.append(row)
         for kind, digest in zip(
-            ("file_sha256", "pixel_sha256", "normalized_sha256"), digest_set
+            ("file_sha256", "pixel_sha256", "normalized_sha256"),
+            digest_set,
+            strict=False,
         ):
             if digest:
                 seen.setdefault((kind, digest), row["image_id"])
 
     exclusions.sort(key=lambda item: (item["reason"], item["image_id"]))
     manifest_fields = [
-        "image_id", "lesion_id", "dx", "file_path", "attribution",
-        "diagnosis_confirm_type", "benign_malignant", "split",
+        "image_id",
+        "lesion_id",
+        "dx",
+        "file_path",
+        "attribution",
+        "diagnosis_confirm_type",
+        "benign_malignant",
+        "split",
     ]
     write_csv(args.output_manifest, manifest_fields, manifest)
     write_csv(args.output_exclusions, ["image_id", "reason", "detail"], exclusions)
@@ -254,7 +260,8 @@ def main() -> None:
         "visual_exclusions": str(args.visual_exclusions.resolve()),
         "local_image_files": len(images),
         "metadata_rows": len(metadata_rows),
-        "mapped_dermoscopic_candidates_before_exclusions": len(candidates) + sum(
+        "mapped_dermoscopic_candidates_before_exclusions": len(candidates)
+        + sum(
             item["reason"] in {"test_isic_id", "test_visual_hash", "test_lesion_id"}
             for item in exclusions
         ),

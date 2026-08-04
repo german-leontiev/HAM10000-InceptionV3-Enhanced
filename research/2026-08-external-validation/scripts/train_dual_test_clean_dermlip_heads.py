@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Retrain DermLIP linear/fused heads without either benchmark test."""
+
 from __future__ import annotations
 
 import hashlib
@@ -11,10 +12,9 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
-
-from dual_test_clean_common import BENCHMARK_ROOT, BLACKLIST_PATH, OUTPUT_ROOT, ROOT
-from train_dermlip_fused_head_multiclinic import FusionMLP
 import train_monet_linear_multiclinic as selection_module
+from dual_test_clean_common import BENCHMARK_ROOT, BLACKLIST_PATH, OUTPUT_ROOT
+from train_dermlip_fused_head_multiclinic import FusionMLP
 from train_monet_linear_multiclinic import choose_offset, selection_key
 from train_shared_hierarchical_convnext import (
     CLASS_NAMES,
@@ -23,7 +23,6 @@ from train_shared_hierarchical_convnext import (
     atomic_torch_save,
     set_seed,
 )
-
 
 PANDERM_DIR = OUTPUT_ROOT / "dermlip-panderm-linear-multiclinic-v1"
 VITB_DIR = OUTPUT_ROOT / "dermlip-vitb16-linear-multiclinic-v1"
@@ -136,20 +135,14 @@ def train_head(
     selection_indices = torch.from_numpy(np.flatnonzero(selection_mask)).to(device)
     train_labels = label_tensor[train_indices]
     class_counts = torch.bincount(train_labels, minlength=len(CLASS_NAMES)).float()
-    sample_weights = torch.pow(
-        1.0 / class_counts[train_labels], CLASS_SAMPLER_EXPONENT
-    )
+    sample_weights = torch.pow(1.0 / class_counts[train_labels], CLASS_SAMPLER_EXPONENT)
     if use_source_sampler:
         source_codes, _ = pd.factorize(manifest.loc[train_mask, "source"], sort=True)
         train_sources = torch.from_numpy(source_codes.astype(np.int64)).to(device)
         source_counts = torch.bincount(train_sources).float()
-        sample_weights *= torch.pow(
-            1.0 / source_counts[train_sources], SOURCE_SAMPLER_EXPONENT
-        )
+        sample_weights *= torch.pow(1.0 / source_counts[train_sources], SOURCE_SAMPLER_EXPONENT)
     head = build_head(architecture, features.shape[1]).to(device)
-    optimizer = torch.optim.AdamW(
-        head.parameters(), lr=learning_rate, weight_decay=WEIGHT_DECAY
-    )
+    optimizer = torch.optim.AdamW(head.parameters(), lr=learning_rate, weight_decay=WEIGHT_DECAY)
     criterion = nn.CrossEntropyLoss(label_smoothing=LABEL_SMOOTHING)
     generator = torch.Generator(device=device).manual_seed(seed)
     best_result: dict[str, object] | None = None
@@ -248,8 +241,7 @@ def main() -> None:
         for path in (spec["features"], spec["manifest"])
     }
     manifests = {
-        name: pd.read_csv(spec["manifest"], dtype=str)
-        for name, spec in INDIVIDUAL_SPECS.items()
+        name: pd.read_csv(spec["manifest"], dtype=str) for name, spec in INDIVIDUAL_SPECS.items()
     }
     identity_columns = [
         "image_id",
@@ -260,9 +252,7 @@ def main() -> None:
         "split",
         "component",
     ]
-    if not manifests["panderm"][identity_columns].equals(
-        manifests["vitb16"][identity_columns]
-    ):
+    if not manifests["panderm"][identity_columns].equals(manifests["vitb16"][identity_columns]):
         raise RuntimeError("PanDerm and ViT-B manifests differ")
     manifest = manifests["panderm"].copy()
     caches = {
@@ -282,7 +272,12 @@ def main() -> None:
     selection_mask = np.isin(component_values, sorted(SELECTION_COMPONENTS)) & ~excluded_mask
     if np.any(train_mask & selection_mask):
         raise RuntimeError("Train/selection overlap")
-    if manifest.loc[train_mask | selection_mask, "image_id"].str.casefold().isin(excluded_ids).any():
+    if (
+        manifest.loc[train_mask | selection_mask, "image_id"]
+        .str.casefold()
+        .isin(excluded_ids)
+        .any()
+    ):
         raise RuntimeError("Excluded image survived DermLIP filtering")
 
     if PRECOMMIT_PATH.exists():
@@ -345,9 +340,7 @@ def main() -> None:
         ),
         axis=1,
     )
-    fused_features /= np.maximum(
-        np.linalg.norm(fused_features, axis=1, keepdims=True), 1e-12
-    )
+    fused_features /= np.maximum(np.linalg.norm(fused_features, axis=1, keepdims=True), 1e-12)
     fused_results = [
         train_head(
             name=name,
@@ -366,9 +359,7 @@ def main() -> None:
         )
         for name, spec in FUSED_SPECS.items()
     ]
-    selected_fused = max(
-        fused_results, key=lambda item: selection_key(item["best_result"])
-    )
+    selected_fused = max(fused_results, key=lambda item: selection_key(item["best_result"]))
     selection_frame = manifest.loc[selection_mask].reset_index(drop=True)
     np.savez_compressed(
         PROBABILITIES_PATH,

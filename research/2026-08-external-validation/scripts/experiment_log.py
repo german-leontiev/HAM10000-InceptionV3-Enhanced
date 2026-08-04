@@ -18,10 +18,10 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable
-
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent
 LOG_DIR = ROOT / "experiment-log"
@@ -51,7 +51,9 @@ PRIMARY_REPORT_ORDER = (
 )
 
 HASHED_SUFFIXES = {".json", ".csv", ".md", ".txt"}
-SENSITIVE_ARG = re.compile(r"(?i)(password|passwd|secret|token|cookie|session|api[-_]?key|private[-_]?key)")
+SENSITIVE_ARG = re.compile(
+    r"(?i)(password|passwd|secret|token|cookie|session|api[-_]?key|private[-_]?key)"
+)
 SAFE_ID = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$")
 
 
@@ -102,7 +104,9 @@ def find_admission(report: dict[str, Any] | None) -> bool | None:
     if not report:
         return None
     for key, value in report.items():
-        if (key.endswith("_admitted") or key in {"admitted", "accepted"}) and isinstance(value, bool):
+        if (key.endswith("_admitted") or key in {"admitted", "accepted"}) and isinstance(
+            value, bool
+        ):
             return value
     return None
 
@@ -153,7 +157,13 @@ def metric_block(report: dict[str, Any] | None) -> dict[str, Any]:
         ):
             return {
                 key: candidate[key]
-                for key in ("support", "accuracy", "balanced_accuracy", "macro_f1", "malignant_sensitivity")
+                for key in (
+                    "support",
+                    "accuracy",
+                    "balanced_accuracy",
+                    "macro_f1",
+                    "malignant_sensitivity",
+                )
                 if key in candidate
             }
     return {}
@@ -177,7 +187,9 @@ def scan_entry(directory: Path) -> dict[str, Any]:
         "directory": relative(directory),
         "experiment": find_experiment_name(report, directory),
         "state": infer_state(directory, primary, report),
-        "last_artifact_at": datetime.fromtimestamp(latest_mtime, timezone.utc).isoformat(timespec="seconds"),
+        "last_artifact_at": datetime.fromtimestamp(latest_mtime, timezone.utc).isoformat(
+            timespec="seconds"
+        ),
         "primary_report": relative(primary) if primary else None,
         "primary_report_sha256": sha256(primary) if primary else None,
         "metrics": metric_block(report),
@@ -202,18 +214,16 @@ def read_curation() -> dict[str, dict[str, Any]]:
     value = json.loads(CURATION_PATH.read_text(encoding="utf-8"))
     if not isinstance(value, dict):
         raise RuntimeError(f"{CURATION_PATH} must contain a JSON object")
-    return {
-        str(key): item
-        for key, item in value.items()
-        if isinstance(item, dict)
-    }
+    return {str(key): item for key, item in value.items() if isinstance(item, dict)}
 
 
 def read_events() -> list[dict[str, Any]]:
     if not EVENTS_PATH.exists():
         return []
     events = []
-    for line_number, line in enumerate(EVENTS_PATH.read_text(encoding="utf-8").splitlines(), start=1):
+    for line_number, line in enumerate(
+        EVENTS_PATH.read_text(encoding="utf-8").splitlines(), start=1
+    ):
         if not line.strip():
             continue
         try:
@@ -256,22 +266,32 @@ def write_registry() -> dict[str, Any]:
         "schema_version": 1,
         "generated_at": utc_now(),
         "scope": "Every immediate experiment or artifact-stage directory under recovery-YYYY-MM-DD",
-        "integrity_scope": "SHA-256 is computed for structured .json/.csv/.md/.txt artifacts; binary hashes remain in their canonical reports or curation evidence",
+        "integrity_scope": (
+            "SHA-256 is computed for structured .json/.csv/.md/.txt artifacts; "
+            "binary hashes remain in their canonical reports or curation evidence"
+        ),
         "entry_count": len(entries),
         "state_counts": dict(sorted(state_counts.items())),
         "event_count": len(read_events()),
         "entries": entries,
     }
     LOG_DIR.mkdir(parents=True, exist_ok=True)
-    REGISTRY_PATH.write_text(json.dumps(registry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    REGISTRY_PATH.write_text(
+        json.dumps(registry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
     lines = [
         "# Журнал экспериментов",
         "",
         "Это сгенерированный индекс всех каталогов `recovery-YYYY-MM-DD/*`. "
-        "Первичные отчёты и их SHA-256 остаются источником истины; ручное редактирование этого файла запрещено.",
+        "Первичные отчёты и их SHA-256 остаются источником истины; "
+        "ручное редактирование этого файла запрещено.",
         "",
-        f"Обновлено: `{registry['generated_at']}`. Записей: `{len(entries)}`. Событий runner: `{registry['event_count']}`.",
+        (
+            f"Обновлено: `{registry['generated_at']}`. "
+            f"Записей: `{len(entries)}`. "
+            f"Событий запуска: `{registry['event_count']}`."
+        ),
         "",
         "| Дата | ID | Состояние | Эксперимент | Accuracy | Balanced | Sens | Первичный отчёт |",
         "| --- | --- | --- | --- | ---: | ---: | ---: | --- |",
@@ -293,11 +313,13 @@ def write_registry() -> dict[str, Any]:
             "Запускать новый процесс через:",
             "",
             "```bash",
-            "python experiment_log.py run --experiment-id <id> --output-dir recovery-YYYY-MM-DD/<id> -- <command> [args...]",
+            "python experiment_log.py run --experiment-id <id> "
+            "--output-dir recovery-YYYY-MM-DD/<id> -- <command> [args...]",
             "```",
             "",
-            "Runner до старта добавляет событие `running` в `runs.jsonl`, после завершения — `completed`, "
-            "`failed` или `interrupted`, сохраняет объединённый stdout/stderr и пересобирает этот индекс. "
+            "Средство запуска до старта добавляет событие `running` в `runs.jsonl`, "
+            "после завершения — `completed`, `failed` или `interrupted`, "
+            "сохраняет объединённый stdout/stderr и пересобирает этот индекс. "
             "Переменные окружения не записываются; похожие на секреты аргументы редактируются.",
         ]
     )
@@ -335,12 +357,20 @@ def append_event(event: dict[str, Any]) -> None:
 def git_state() -> dict[str, Any]:
     def capture(*args: str) -> str | None:
         result = subprocess.run(
-            ["git", *args], cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False
+            ["git", *args],
+            cwd=ROOT,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=False,
         )
         return result.stdout.strip() if result.returncode == 0 else None
 
     status = capture("status", "--porcelain")
-    return {"commit": capture("rev-parse", "HEAD"), "dirty": bool(status) if status is not None else None}
+    return {
+        "commit": capture("rev-parse", "HEAD"),
+        "dirty": bool(status) if status is not None else None,
+    }
 
 
 def run_logged(args: argparse.Namespace) -> int:
@@ -398,9 +428,7 @@ def run_logged(args: argparse.Namespace) -> int:
             process.terminate()
             process.wait()
     finally:
-        append_event(
-            {**common, "timestamp": utc_now(), "status": status, "exit_code": return_code}
-        )
+        append_event({**common, "timestamp": utc_now(), "status": status, "exit_code": return_code})
         write_registry()
     return return_code
 
@@ -409,7 +437,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="action", required=True)
     subparsers.add_parser("refresh", help="rebuild registry.json and README.md")
-    run_parser = subparsers.add_parser("run", help="run a command with an append-only start/end event")
+    run_parser = subparsers.add_parser(
+        "run", help="run a command with an append-only start/end event"
+    )
     run_parser.add_argument("--experiment-id", required=True)
     run_parser.add_argument("--output-dir", required=True)
     run_parser.add_argument("command", nargs=argparse.REMAINDER)
@@ -420,7 +450,11 @@ def main() -> int:
     args = parse_args()
     if args.action == "refresh":
         registry = write_registry()
-        print(json.dumps({"registry": relative(REGISTRY_PATH), "entries": registry["entry_count"]}, indent=2))
+        print(
+            json.dumps(
+                {"registry": relative(REGISTRY_PATH), "entries": registry["entry_count"]}, indent=2
+            )
+        )
         return 0
     return run_logged(args)
 

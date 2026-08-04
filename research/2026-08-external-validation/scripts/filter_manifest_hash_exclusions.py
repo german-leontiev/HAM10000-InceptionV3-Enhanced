@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Filter an existing development manifest using a leakage-audit exclusion CSV."""
+
 from __future__ import annotations
 
 import argparse
@@ -8,7 +9,6 @@ import json
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
 
@@ -109,7 +109,9 @@ def main() -> None:
         "audit_excluded_paths": len(excluded_paths),
     }
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    args.report.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     print(json.dumps(report, ensure_ascii=False), flush=True)
 
 
